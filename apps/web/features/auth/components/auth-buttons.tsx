@@ -1,12 +1,13 @@
 import { continueAsGuest, signInWithGoogle, signOut } from "../actions";
 
-const button = "cursor-pointer rounded-md border border-zinc-300 px-4 py-2 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const button = "h-12 w-full cursor-pointer rounded-2xl border-2 border-primary bg-surface px-5 font-extrabold text-primary-dark hover:bg-sand";
+const primary = "h-12 w-full cursor-pointer rounded-2xl bg-primary px-5 font-extrabold text-white shadow-[0_4px_0_#2c4229] hover:bg-primary-dark";
 
 export function SignInButton() {
   return (
     <form action={signInWithGoogle}>
-      <button type="submit" className={button}>
-        Sign in with Google
+      <button type="submit" className={primary}>
+        Entrar com Google
       </button>
     </form>
   );
@@ -16,7 +17,7 @@ export function GuestButton() {
   return (
     <form action={continueAsGuest}>
       <button type="submit" className={button}>
-        Continue as guest
+        Continuar como convidado
       </button>
     </form>
   );
@@ -26,7 +27,7 @@ export function SignOutButton() {
   return (
     <form action={signOut}>
       <button type="submit" className={button}>
-        Sign out
+        Sair
       </button>
     </form>
   );

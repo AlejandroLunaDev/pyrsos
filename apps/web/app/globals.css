@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Pyrsos brand (approved design, "Marca" board): light and high-contrast for use outdoors in the sun. Green leads the
+   interface; red is only for high priority and alerts. Text on amber and green is dark, for contrast. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-bg: #faf6ef;
+  --color-surface: #ffffff;
+  --color-ink: #26221c;
+  --color-muted: #6b6257;
+  --color-primary: #3e5c3a;
+  --color-primary-dark: #2c4229;
+  --color-terra: #b5651d;
+  --color-river: #3e7cb1;
+  --color-line: #eadfcc;
+  --color-sand: #f3eee4;
+  --color-alta: #d63a2a;
+  --color-media: #e8a020;
+  --color-baixa: #4c9a4c;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+  --font-display: var(--font-baloo), var(--font-nunito), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }

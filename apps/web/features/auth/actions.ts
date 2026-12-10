@@ -21,7 +21,7 @@ export async function signInWithGoogle(): Promise<void> {
 export async function continueAsGuest(): Promise<void> {
   await ensureGuest();
   updateTag(MINE);
-  redirect("/me");
+  redirect("/");
 }
 
 /** The API ends this session, the cookie goes, and the person is back on the home page. */

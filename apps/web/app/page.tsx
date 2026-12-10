@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuestButton, SignInButton } from "@/features/auth/components/auth-buttons";
 import { getSession } from "@/features/auth/session";
+import { hotMunicipalities } from "@/features/fires/repository";
 import { myTeams } from "@/features/teams/repository";
 import { Loading } from "@/shared/ui/loading";
 import { Mascot } from "@/shared/ui/mascot";
@@ -15,11 +16,18 @@ export default function Home() {
   );
 }
 
-/** A member of a team goes straight to its map; anyone else signs in or looks up a municipality. */
+/**
+ * A member of a team goes straight to its map; anyone else signed in goes to where Brazil burns most today. Without a
+ * session: sign in first.
+ */
 async function Start() {
   const session = await getSession();
-  const teams = session ? await myTeams() : [];
-  if (teams[0]) redirect(`/equipes/${teams[0].id}`);
+  if (session) {
+    const teams = await myTeams();
+    if (teams[0]) redirect(`/equipes/${teams[0].id}`);
+    const [hottest] = await hotMunicipalities("24h");
+    if (hottest) redirect(`/municipios/${hottest.municipality.id}`);
+  }
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
       <Mascot priority={null} size={132} />

@@ -1,4 +1,4 @@
-import { parseExtraction } from './assistant.memory.js';
+import { parseExtraction } from './assistant.extraction.js';
 
 describe('parseExtraction', () => {
   const known = new Set(['f1', 'f2']);

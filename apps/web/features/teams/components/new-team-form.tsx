@@ -1,24 +1,28 @@
 "use client";
 
-import type { Municipality } from "@repo/contracts";
 import { useActionState } from "react";
 import { createTeam } from "../actions";
+import type { MunicipalityOption } from "../municipality-options";
 
-/** Name plus one municipality from the search results (or the one the person came from). */
-export function NewTeamForm({ options, selected, onboarding }: { options: Municipality[]; selected?: number; onboarding?: boolean }) {
+/** One municipality from the list (the first, or the one the person came from, is preselected) and the team's name. */
+export function NewTeamForm({ title, options, selected, onboarding }: { title: string; options: MunicipalityOption[]; selected?: number; onboarding?: boolean }) {
   const [state, action, pending] = useActionState(createTeam, undefined);
   return (
     <form action={action} className="flex flex-col gap-3">
       {onboarding && <input type="hidden" name="onboarding" value="1" />}
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-[13px] font-extrabold">Município da equipe</legend>
-        {options.length === 0 && <p className="text-sm text-muted">Busque o município acima.</p>}
-        {options.map((m) => (
-          <label key={m.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl bg-surface px-3 text-sm font-extrabold hover:bg-sand has-checked:outline-2 has-checked:outline-primary">
-            <input type="radio" name="municipalityId" value={m.id} defaultChecked={m.id === selected || options.length === 1} className="size-4 accent-primary" />
-            {m.name} · {m.uf}
-          </label>
-        ))}
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1.5 text-[11px] font-extrabold uppercase text-muted">{title}</legend>
+        <div role="presentation" className="flex max-h-[264px] flex-col gap-1 overflow-y-auto rounded-xl">
+          {options.map(({ municipality: m, note }, i) => (
+            <label key={m.id} className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl bg-surface px-3 hover:bg-sand has-checked:bg-[#e7efe3] has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-primary">
+              <input type="radio" name="municipalityId" value={m.id} required defaultChecked={selected ? m.id === selected : i === 0} className="size-4 shrink-0 accent-primary" />
+              <span className="flex min-w-0 flex-col">
+                <b className="truncate text-sm">{m.name}</b>
+                <span className="text-[11px] font-semibold text-muted">{note}</span>
+              </span>
+            </label>
+          ))}
+        </div>
       </fieldset>
       <label htmlFor="team-name" className="text-[13px] font-extrabold">
         Nome da equipe

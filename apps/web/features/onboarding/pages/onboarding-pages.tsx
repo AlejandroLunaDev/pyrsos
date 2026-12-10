@@ -1,14 +1,13 @@
-import type { Municipality } from "@repo/contracts";
 import Image from "next/image";
-import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSession } from "@/features/auth/session";
-import { searchMunicipalities } from "@/features/fires/repository";
+import { MunicipalitySearch } from "@/features/fires/components/municipality-search";
 import { me } from "@/features/profile/repository";
 import { InviteForms } from "@/features/teams/components/invite-forms";
 import { NewTeamForm } from "@/features/teams/components/new-team-form";
+import { municipalityOptions } from "@/features/teams/municipality-options";
 import { getTeam, isCoordinator, myTeams } from "@/features/teams/repository";
 import { finishOnboarding, recheckInvites, skipOnboarding } from "../actions";
 import { IntentForm } from "../components/intent-form";
@@ -54,26 +53,14 @@ export async function IntentPage() {
 export async function TeamStepPage({ searchParams }: { searchParams: SearchParams }) {
   await signedIn();
   const { s, municipality } = z.object({ s: z.string().trim().max(80).catch(""), municipality: z.coerce.number().int().optional().catch(undefined) }).parse(await searchParams);
-  const options: Municipality[] = s.length >= 2 ? await searchMunicipalities(s) : [];
+  const list = await municipalityOptions(s, municipality);
   return (
     <main className={shell}>
       <Steps step={2} label="SUA EQUIPE" back="/bem-vindo" />
       <h1 className="font-display text-2xl font-extrabold">Crie sua primeira equipe</h1>
       <Faisca>Você vai ser o coordenador. O mapa da equipe abre no município que ela cobre.</Faisca>
-      <Form action="/bem-vindo/equipe" className="flex flex-col gap-1.5">
-        <label htmlFor="mun" className="text-[13px] font-extrabold">
-          Município que a brigada cobre
-        </label>
-        <div className="flex gap-2">
-          <input id="mun" name="s" defaultValue={s} autoComplete="off" placeholder="Ex.: São Félix" className="h-11 min-w-0 flex-1 rounded-xl border-2 border-[#d5ccbd] bg-surface px-3 text-[15px] font-semibold outline-none focus:border-primary" />
-          <button type="submit" className="h-11 cursor-pointer rounded-xl bg-sand px-4 text-sm font-extrabold hover:bg-line">
-            Buscar
-          </button>
-        </div>
-        <span className="text-[11px] font-semibold text-muted">A busca ignora acentos e erros de digitação.</span>
-      </Form>
-      {s.length >= 2 && options.length === 0 && <p className="text-sm text-muted">Nenhum município encontrado para “{s}”.</p>}
-      <NewTeamForm options={options} selected={municipality} onboarding />
+      <MunicipalitySearch label="Município que a brigada cobre" />
+      <NewTeamForm title={list.title} options={list.options} selected={municipality} onboarding />
       <SkipLink />
     </main>
   );

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// Installable PWA: Chrome needs name, start_url, a standalone display and 192/512 PNG icons; no service worker.
+// Installable PWA: name, start_url, a standalone display, 192/512 PNG icons and public/sw.js (registered in the layout).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Fogo à Vista",

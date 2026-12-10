@@ -1,7 +1,11 @@
 import type { Fire, FirePoint, FirePriority, FiresPage } from '@repo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
-import { type FiresMapQuery, type FiresQuery, PERIOD_HOURS } from './fires.schema.js';
+import {
+  type FiresMapQuery,
+  type FiresQuery,
+  PERIOD_HOURS,
+} from './fires.schema.js';
 
 const MAP_LIMIT = 2000;
 
@@ -15,7 +19,11 @@ export class FiresRepository {
    * latest known values of the last 7 days and is flagged `estimated`. A real value replaces the estimate on the next
    * ingestion, with nothing to clean up, because nothing estimated is stored.
    */
-  private ranked(municipality: number, hours: number, near?: { lat: number; lon: number }) {
+  private ranked(
+    municipality: number,
+    hours: number,
+    near?: { lat: number; lon: number },
+  ) {
     const sql = this.sql;
     // Haversine on a 6,371 km sphere: a few hundred rows after the index, so no PostGIS.
     const distance = near
@@ -52,7 +60,14 @@ export class FiresRepository {
   }
 
   /** One page, ordered in Postgres; the summary counts the whole period. */
-  async list({ municipality, period, sort, near, page, pageSize }: FiresQuery): Promise<FiresPage> {
+  async list({
+    municipality,
+    period,
+    sort,
+    near,
+    page,
+    pageSize,
+  }: FiresQuery): Promise<FiresPage> {
     const sql = this.sql;
     const ranked = () => this.ranked(municipality, PERIOD_HOURS[period], near);
     // The id last: rows that tie keep one order, so nothing repeats or goes missing between pages.
@@ -82,7 +97,14 @@ export class FiresRepository {
         select to_json(max(finished_at)) #>> '{}' as "updatedAt" from public.ingestions where status = 'ok'`,
     ]);
     const counts = summary ?? { alta: 0, media: 0, baixa: 0, total: 0 };
-    return { items, total: counts.total, page, pageSize, summary: counts, updatedAt: ingestion?.updatedAt ?? null };
+    return {
+      items,
+      total: counts.total,
+      page,
+      pageSize,
+      summary: counts,
+      updatedAt: ingestion?.updatedAt ?? null,
+    };
   }
 
   /** Every fire of the period for the map, the most urgent first when the cap cuts. */

@@ -35,7 +35,9 @@ export class IngestRepository {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
   /** Upserts by INPE's id, so loading a file twice changes nothing. Returns how many rows were new. */
-  async upsertFires(rows: FireRow[]): Promise<{ inserted: number; updated: number }> {
+  async upsertFires(
+    rows: FireRow[],
+  ): Promise<{ inserted: number; updated: number }> {
     let inserted = 0;
     for (let i = 0; i < rows.length; i += BATCH) {
       const batch = rows.slice(i, i + BATCH);
@@ -58,18 +60,67 @@ export class IngestRepository {
   }
 
   async recordIngestion(result: FileResult): Promise<void> {
-    const { file, status, rows, inserted, updated, skipped, error = null } = result;
+    const {
+      file,
+      status,
+      rows,
+      inserted,
+      updated,
+      skipped,
+      error = null,
+    } = result;
     await this.sql`
       insert into public.ingestions (file, status, rows, inserted, updated, skipped, error)
       values (${file}, ${status}, ${rows}, ${inserted}, ${updated}, ${skipped}, ${error})`;
   }
 
   async countMunicipalities(): Promise<number> {
-    return one(await this.sql<{ total: number }[]>`select count(*)::int as total from public.municipalities`).total;
+    return one(
+      await this.sql<
+        { total: number }[]
+      >`select count(*)::int as total from public.municipalities`,
+    ).total;
+  }
+
+  async countMissingBounds(): Promise<number> {
+    return one(
+      await this.sql<{ total: number }[]>`
+      select count(*)::int as total from public.municipalities where boundary is null`,
+    ).total;
+  }
+
+  /** Each municipality's bbox and outline, from IBGE's mesh; a code the table does not have is ignored. */
+  async saveBounds(
+    list: {
+      id: number;
+      bbox: [number, number, number, number];
+      boundary: unknown;
+    }[],
+  ): Promise<number> {
+    const rows = list.map(
+      ({ id, bbox: [min_lon, min_lat, max_lon, max_lat], boundary }) => ({
+        id,
+        min_lon,
+        min_lat,
+        max_lon,
+        max_lat,
+        boundary,
+      }),
+    );
+    const updated = await this.sql`
+      update public.municipalities m
+      set min_lon = b.min_lon, min_lat = b.min_lat, max_lon = b.max_lon, max_lat = b.max_lat, boundary = b.boundary
+      from jsonb_to_recordset(${this.sql.json(rows as never)}) as b(
+        id integer, min_lon float8, min_lat float8, max_lon float8, max_lat float8, boundary jsonb)
+      where m.id = b.id
+      returning m.id`;
+    return updated.length;
   }
 
   /** IBGE's list; the unaccented lowercase name is what the search matches ("pocone" finds Poconé). */
-  async insertMunicipalities(list: { id: number; name: string; uf: string }[]): Promise<number> {
+  async insertMunicipalities(
+    list: { id: number; name: string; uf: string }[],
+  ): Promise<number> {
     const rows = await this.sql`
       insert into public.municipalities (id, name, uf, search_name)
       select id, name, uf, lower(extensions.unaccent(name))

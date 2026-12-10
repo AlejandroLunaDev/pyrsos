@@ -11,8 +11,17 @@ export const municipalitiesQuery = z.object({
     .optional()
     .transform((v) => v || undefined),
   page: z.coerce.number().int().min(1).max(1_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(PAGE_SIZE.max).default(PAGE_SIZE.default),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PAGE_SIZE.max)
+    .default(PAGE_SIZE.default),
 });
 export type MunicipalitiesQuery = z.infer<typeof municipalitiesQuery>;
 
-export const municipalityId = z.coerce.number().int().min(1_000_000).max(9_999_999);
+export const municipalityId = z.coerce
+  .number()
+  .int()
+  .min(1_000_000)
+  .max(9_999_999);

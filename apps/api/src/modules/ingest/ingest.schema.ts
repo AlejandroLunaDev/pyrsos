@@ -39,14 +39,21 @@ export type FireRow = {
 };
 
 const text = z.string().trim().min(1).max(200);
-const number = z.string().trim().min(1).pipe(z.coerce.number()).pipe(z.number().finite());
+const number = z
+  .string()
+  .trim()
+  .min(1)
+  .pipe(z.coerce.number())
+  .pipe(z.number().finite());
 /** INPE writes -999 (or leaves a blank) when it has no value: that is "sem dado", not a number. */
 const optional = (valid: (n: number) => boolean) =>
   z
     .string()
     .trim()
     .transform((s) => (s === '' ? null : Number(s)))
-    .transform((n) => (n !== null && Number.isFinite(n) && valid(n) ? n : null));
+    .transform((n) =>
+      n !== null && Number.isFinite(n) && valid(n) ? n : null,
+    );
 
 const row = z.object({
   id: text.max(64),
@@ -88,14 +95,24 @@ const FERNANDO_DE_NORONHA = 2605459;
 /** The IANA time zone of a municipality, from its IBGE code. */
 export function timezoneOf(municipalityId: number): string {
   if (municipalityId === FERNANDO_DE_NORONHA) return 'America/Noronha';
-  return STATE_TIMEZONES[Math.floor(municipalityId / 100_000)] ?? 'America/Sao_Paulo';
+  return (
+    STATE_TIMEZONES[Math.floor(municipalityId / 100_000)] ?? 'America/Sao_Paulo'
+  );
 }
 
 /** The rows of an INPE daily CSV. A malformed line is skipped and counted, never fatal; a different header throws. */
-export function parseInpeCsv(csv: string): { rows: FireRow[]; skipped: number } {
+export function parseInpeCsv(csv: string): {
+  rows: FireRow[];
+  skipped: number;
+} {
   const lines = csv.split(/\r?\n/).filter((line) => line.trim() !== '');
-  const header = lines.shift()?.replace(/^﻿/, '').split(',').map((h) => h.trim());
-  if (header?.join(',') !== INPE_COLUMNS.join(',')) throw new Error(`Unexpected INPE header: ${header?.join(',')}`);
+  const header = lines
+    .shift()
+    ?.replace(/^﻿/, '')
+    .split(',')
+    .map((h) => h.trim());
+  if (header?.join(',') !== INPE_COLUMNS.join(','))
+    throw new Error(`Unexpected INPE header: ${header?.join(',')}`);
 
   const rows: FireRow[] = [];
   let skipped = 0;
@@ -104,7 +121,11 @@ export function parseInpeCsv(csv: string): { rows: FireRow[]; skipped: number } 
     const values = line.split(',');
     const parsed =
       values.length === INPE_COLUMNS.length
-        ? row.safeParse(Object.fromEntries(INPE_COLUMNS.map((column, i) => [column, values[i]])))
+        ? row.safeParse(
+            Object.fromEntries(
+              INPE_COLUMNS.map((column, i) => [column, values[i]]),
+            ),
+          )
         : undefined;
     if (!parsed?.success) {
       skipped++;
@@ -129,4 +150,46 @@ export function parseInpeCsv(csv: string): { rows: FireRow[]; skipped: number } 
     });
   }
   return { rows, skipped };
+}
+
+const position = z.tuple([z.number(), z.number()]).rest(z.number());
+const geometry = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('Polygon'),
+    coordinates: z.array(z.array(position)).min(1),
+  }),
+  z.object({
+    type: z.literal('MultiPolygon'),
+    coordinates: z.array(z.array(z.array(position)).min(1)).min(1),
+  }),
+]);
+/** IBGE's nationwide mesh: one feature per municipality, `codarea` its 7-digit code. */
+export const ibgeMesh = z.object({
+  features: z.array(
+    z.object({
+      properties: z.object({ codarea: z.coerce.number().int() }),
+      geometry,
+    }),
+  ),
+});
+export type Geometry = z.infer<typeof geometry>;
+
+/** [minLon, minLat, maxLon, maxLat] of a polygon or multipolygon (holes included: they lie inside anyway). */
+export function bboxOf(g: Geometry): [number, number, number, number] {
+  const rings = g.type === 'Polygon' ? g.coordinates : g.coordinates.flat();
+  let [minLon, minLat, maxLon, maxLat] = [
+    Infinity,
+    Infinity,
+    -Infinity,
+    -Infinity,
+  ];
+  for (const ring of rings) {
+    for (const [lon, lat] of ring) {
+      minLon = Math.min(minLon, lon);
+      minLat = Math.min(minLat, lat);
+      maxLon = Math.max(maxLon, lon);
+      maxLat = Math.max(maxLat, lat);
+    }
+  }
+  return [minLon, minLat, maxLon, maxLat];
 }

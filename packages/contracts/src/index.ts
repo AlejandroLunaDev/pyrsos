@@ -430,6 +430,57 @@ export type MonthlyReport = {
   analysis: { text: string; model: string; generatedAt: string } | null;
 };
 
+// Assistant: the llama brigadista. Every number it says comes from a SQL tool; it never dispatches on its own.
+
+/**
+ * The assistant suggests sending people to a fire: the web shows it as a card "Confirmar / Agora não". Confirmar is
+ * POST /teams/:teamId/dispatches { fireId, assignees: assignees.map(a => a.userId) }; nothing happens until then.
+ */
+export type DispatchProposal = {
+  kind: "dispatch";
+  teamId: string;
+  fire: Pick<Fire, "id" | "lat" | "lon" | "priority" | "score" | "municipality" | "lastSeenLocal">;
+  assignees: { userId: string; name: string | null }[];
+  /** The assistant's one-line reason, pt-BR. */
+  reason: string;
+};
+
+export type AssistantMessage = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+};
+
+/**
+ * POST /assistant/messages { message (≤ 2000), conversationId?, teamId? } → AssistantReply. Without conversationId a
+ * new conversation starts. teamId gives it the team's context (and is needed to propose a dispatch: coordinators only).
+ * The answer takes a few seconds (it queries the data); when the model cannot be reached, a 503 assistant_unavailable.
+ */
+export type AssistantReply = {
+  conversationId: string;
+  message: AssistantMessage;
+  proposal: DispatchProposal | null;
+  /** The data tools it used, for a "consultou: focos, clima" hint. */
+  tools: string[];
+};
+
+/** GET /assistant/conversations (mine, newest first, 30) and GET /assistant/conversations/:id/messages. */
+export type Conversation = {
+  id: string;
+  title: string;
+  teamId: string | null;
+  updatedAt: string;
+};
+
+export type Memory = { id: string; text: string; createdAt: string; updatedAt: string };
+
+/**
+ * GET /me/memories: "O que a lhama lembra de você". facts: lasting things about me, kept deduplicated; episodes: what
+ * each conversation was about. DELETE /me/memories/:id (204) forgets one. Deleting the account forgets everything.
+ */
+export type Memories = { facts: Memory[]; episodes: Memory[] };
+
 /** The `error.code` of a teams or dispatches error. */
 export type TeamsErrorCode =
   | "team_not_found"
@@ -446,4 +497,7 @@ export type TeamsErrorCode =
   | "base_not_found"
   | "base_limit"
   | "alert_not_found"
-  | "report_not_found";
+  | "report_not_found"
+  | "conversation_not_found"
+  | "memory_not_found"
+  | "assistant_unavailable";

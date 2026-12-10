@@ -6,6 +6,6 @@ import { WeatherClient } from './municipalities.weather.js';
 @Module({
   controllers: [MunicipalitiesController],
   providers: [MunicipalitiesRepository, WeatherClient],
-  exports: [MunicipalitiesRepository],
+  exports: [MunicipalitiesRepository, WeatherClient],
 })
 export class MunicipalitiesModule {}

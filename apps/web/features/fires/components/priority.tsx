@@ -29,3 +29,13 @@ export function formatScore(score: number) {
 export function shortDate(date: string) {
   return date.slice(0, 5);
 }
+
+/** pt-BR number with up to `digits` decimals; null is "—" (sem dado). */
+export function num(value: number | null, digits = 0) {
+  return value === null ? "—" : value.toLocaleString("pt-BR", { maximumFractionDigits: digits });
+}
+
+/** "08/12/2026 21:30" → "21:30". */
+export function time(local: string) {
+  return local.slice(11);
+}

@@ -5,10 +5,11 @@ import { useActionState } from "react";
 import { createTeam } from "../actions";
 
 /** Name plus one municipality from the search results (or the one the person came from). */
-export function NewTeamForm({ options, selected }: { options: Municipality[]; selected?: number }) {
+export function NewTeamForm({ options, selected, onboarding }: { options: Municipality[]; selected?: number; onboarding?: boolean }) {
   const [state, action, pending] = useActionState(createTeam, undefined);
   return (
     <form action={action} className="flex flex-col gap-3">
+      {onboarding && <input type="hidden" name="onboarding" value="1" />}
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-[13px] font-extrabold">Município da equipe</legend>
         {options.length === 0 && <p className="text-sm text-muted">Busque o município acima.</p>}

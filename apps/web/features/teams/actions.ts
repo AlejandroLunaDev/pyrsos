@@ -4,16 +4,20 @@ import type { CreatedInvite, Team } from "@repo/contracts";
 import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { ApiError, MINE, api } from "@/shared/api";
+import { me } from "@/features/profile/repository";
 import { createTeamInput, emailInviteInput, inviteRole, inviteToken, type FormState } from "./schema";
 
 const MESSAGES: Record<string, string> = {
   not_team_coordinator: "Só a coordenação da equipe pode fazer isso.",
   team_not_found: "Equipe não encontrada.",
   municipality_not_found: "Município não encontrado.",
-  invite_invalid: "Convite inválido ou vencido.",
+  invite_invalid: "Convite inválido ou vencido. Peça um link novo à coordenação.",
   invite_not_found: "Convite não encontrado.",
   validation_failed: "Confira os dados.",
+  last_coordinator: "A equipe precisa de pelo menos um coordenador. Dê esse papel a outra pessoa antes.",
+  member_not_found: "Essa pessoa não está mais na equipe.",
 };
 
 function message(error: unknown): string {
@@ -31,7 +35,8 @@ export async function createTeam(_: FormState, form: FormData): Promise<FormStat
     return { error: message(error) };
   }
   updateTag(MINE);
-  redirect(`/equipes/${team.id}`);
+  // From the onboarding, the next step; otherwise the new team's map.
+  redirect(form.get("onboarding") ? `/bem-vindo/perfil?equipe=${team.id}` : `/equipes/${team.id}`);
 }
 
 /** A link invite: the API answers its token once, so the link is shown right away and never again. */
@@ -66,8 +71,9 @@ export async function deleteInvite(teamId: string, inviteId: string): Promise<vo
   updateTag(MINE);
 }
 
-export async function acceptInvite(token: string): Promise<FormState> {
-  const parsed = inviteToken.safeParse(token);
+/** A whole invite link or just its code. A person still in the onboarding goes on to its next step. */
+export async function acceptInvite(raw: string): Promise<FormState> {
+  const parsed = inviteToken.safeParse(raw.trim().split("/convite/").pop()!.split(/[?#\s]/)[0]);
   if (!parsed.success) return { error: MESSAGES.invite_invalid };
   let team: Team;
   try {
@@ -76,5 +82,37 @@ export async function acceptInvite(token: string): Promise<FormState> {
     return { error: message(error) };
   }
   updateTag(MINE);
-  redirect(`/equipes/${team.id}`);
+  const onboarded = (await me()).onboardedAt;
+  redirect(onboarded ? `/equipes/${team.id}` : `/bem-vindo/perfil?equipe=${team.id}`);
+}
+
+/** The onboarding's "Recebeu um link?" form. */
+export async function acceptPastedInvite(_: FormState, form: FormData): Promise<FormState> {
+  return acceptInvite(String(form.get("link") ?? ""));
+}
+
+const roles = z.array(z.enum(["coordenador", "brigadista"])).min(1, "Marque pelo menos um papel.").max(2);
+
+/** Coordinators: a member's roles (one or both). */
+export async function saveRoles(teamId: string, userId: string, _: FormState, form: FormData): Promise<FormState> {
+  const parsed = roles.safeParse(form.getAll("roles"));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    await api(`/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, { method: "PUT", body: { roles: parsed.data } });
+  } catch (error) {
+    return { error: message(error) };
+  }
+  updateTag(MINE);
+  return { ok: "Papéis salvos." };
+}
+
+/** Coordinators: remove a member. */
+export async function removeMember(teamId: string, userId: string): Promise<FormState> {
+  try {
+    await api(`/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`, { method: "DELETE" });
+  } catch (error) {
+    return { error: message(error) };
+  }
+  updateTag(MINE);
+  redirect(`/equipes/${teamId}/equipe`);
 }

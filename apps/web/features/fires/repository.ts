@@ -1,5 +1,5 @@
 import "server-only";
-import type { FireDetail, FirePeriod, FirePoint, FireSort, FiresPage, HotMunicipality, Municipality, MunicipalityBoundary } from "@repo/contracts";
+import type { FireDetail, FirePeriod, FirePoint, FireSort, FiresPage, HotMunicipality, Municipality, MunicipalityBoundary, Weather } from "@repo/contracts";
 import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { ApiError, publicApi } from "@/shared/api";
@@ -73,6 +73,28 @@ export async function getFire(id: string, near?: string): Promise<FireDetail> {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
+}
+
+/** A fire that may be gone from the period (a dispatch's): null instead of a 404. */
+export async function findFire(id: string): Promise<FireDetail | null> {
+  return cachedFire(id).catch((error) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
+}
+
+/** Weather now at the municipality's center (context only, never part of the score); null when Open-Meteo is down. */
+export async function municipalityWeather(id: number): Promise<Weather | null> {
+  return cachedWeather(id).catch((error) => {
+    if (error instanceof ApiError) return null;
+    throw error;
+  });
+}
+
+async function cachedWeather(id: number): Promise<Weather> {
+  "use cache";
+  cacheLife("minutes");
+  return publicApi<Weather>(`/municipalities/${id}/weather`);
 }
 
 async function cachedFire(id: string, near?: string): Promise<FireDetail> {

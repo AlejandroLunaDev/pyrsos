@@ -5,7 +5,8 @@ import { getTeam, isCoordinator } from "@/features/teams/repository";
 import { AutoRefresh } from "../components/auto-refresh";
 import { MessageForm, StatusButton } from "../components/dispatch-forms";
 import { LocationReporter } from "../components/location-reporter";
-import { dispatchMessages, getDispatch, me, teamLocations } from "../repository";
+import { me } from "@/features/profile/repository";
+import { dispatchMessages, getDispatch, teamLocations } from "../repository";
 import { NEXT_STEP, STATUS_LABEL, ago, clock, isOpen } from "../status";
 
 const STEPS = ["enviado", "a_caminho", "no_local"] as const;

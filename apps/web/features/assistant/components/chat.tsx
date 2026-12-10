@@ -118,15 +118,16 @@ export function Chat({ conversationId, teamId, history }: { conversationId?: str
 
 /** Nothing is sent until the coordinator confirms: Confirmar is the same createDispatch as the fire screen. */
 function Proposal({ proposal }: { proposal: DispatchProposal }) {
-  const [state, action, pending] = useActionState(createDispatch.bind(null, proposal.teamId, proposal.fire.id), undefined);
+  const [state, action, pending] = useActionState(createDispatch.bind(null, proposal.teamId, proposal.fire ? proposal.fire.id : { lat: proposal.target.lat, lon: proposal.target.lon }), undefined);
   const [dismissed, setDismissed] = useState(false);
   const names = proposal.assignees.map((a) => a.name ?? "Convidado").join(", ");
   if (dismissed) return <span className="text-[11px] font-bold text-muted">Proposta descartada.</span>;
   return (
     <form action={action} className="flex flex-col gap-2.5 rounded-[18px] border-2 border-primary bg-surface p-3">
-      <span className="text-xs font-extrabold text-primary">PROPOSTA DA FAÍSCA</span>
+      <span className="text-xs font-extrabold text-primary">PROPOSTA DA FAÍSCA · {proposal.teamName}</span>
       <span className="text-[15px] font-extrabold leading-tight">
-        Despachar {names} para o foco {PRIORITY_LABEL[proposal.fire.priority].toLowerCase()} em {proposal.fire.municipality}?
+        Despachar {names} para {proposal.target.label}
+        {proposal.fire && ` (prioridade ${PRIORITY_LABEL[proposal.fire.priority].toLowerCase()})`}?
       </span>
       <span className="text-xs font-semibold text-muted">{proposal.reason}</span>
       {proposal.assignees.map((a) => (

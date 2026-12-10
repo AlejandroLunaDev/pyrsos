@@ -1,7 +1,7 @@
 import "server-only";
-import type { Dispatch, DispatchMessage, Me, MemberLocation, MyDispatchesPage, Page } from "@repo/contracts";
+import type { Dispatch, DispatchMessage, MemberLocation, MyDispatchesPage, Page } from "@repo/contracts";
 import { notFound } from "next/navigation";
-import { ApiError, api, mine } from "@/shared/api";
+import { ApiError, api } from "@/shared/api";
 
 // Live data: read fresh on every render (the open screens refresh every 15 s), never cached.
 
@@ -9,8 +9,13 @@ export function teamDispatches(teamId: string, state: "open" | "closed"): Promis
   return api<Page<Dispatch>>(`/teams/${encodeURIComponent(teamId)}/dispatches`, { query: { state } });
 }
 
+/** Dispatches assigned to me, from all my teams. */
+export function myDispatches(state: "open" | "closed"): Promise<MyDispatchesPage> {
+  return api<MyDispatchesPage>("/me/dispatches", { query: { state } });
+}
+
 export function myOpenDispatches(): Promise<MyDispatchesPage> {
-  return api<MyDispatchesPage>("/me/dispatches", { query: { state: "open" } });
+  return myDispatches("open");
 }
 
 export async function getDispatch(id: string): Promise<Dispatch> {
@@ -29,8 +34,4 @@ export function dispatchMessages(id: string): Promise<DispatchMessage[]> {
 /** Coordinators: members with an open dispatch, seen in the last 30 minutes. */
 export function teamLocations(teamId: string): Promise<MemberLocation[]> {
   return api<MemberLocation[]>(`/teams/${encodeURIComponent(teamId)}/locations`);
-}
-
-export function me(): Promise<Me> {
-  return mine<Me>("/auth/me");
 }

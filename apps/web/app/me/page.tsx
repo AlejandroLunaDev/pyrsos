@@ -1,13 +1,11 @@
 import { Suspense } from "react";
-import { MePage } from "@/features/auth/pages/me-page";
+import { ProfilePage } from "@/features/profile/pages/profile-page";
+import { Loading } from "@/shared/ui/loading";
 
-export default function MeRoute({ searchParams }: PageProps<"/me">) {
+export default function ProfileRoute() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Your account</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
-        <MePage searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Loading />}>
+      <ProfilePage />
+    </Suspense>
   );
 }

@@ -1,27 +1,18 @@
-import { GuestButton, SignInButton } from "@/features/auth/components/auth-buttons";
+import { Entry } from "@/features/auth/components/entry";
+import { safeNext } from "@/features/auth/next";
 import { getSession } from "@/features/auth/session";
 import { Mascot } from "@/shared/ui/mascot";
 import { AcceptButton } from "../components/accept-button";
 
-/** An invite link: signed in, one tap joins; signed out, sign in first and open the link again. */
+/** An invite link: signed in, one tap joins; signed out, sign in first and come back here. */
 export async function AcceptPage({ token }: { token: string }) {
-  const session = await getSession();
+  if (!(await getSession())) return <Entry next={safeNext(`/convite/${token}`) ?? undefined} />;
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <Mascot priority={null} size={110} />
+      <Mascot priority={null} size={96} />
       <h1 className="font-display text-2xl font-extrabold">Convite para uma brigada</h1>
-      {session ? (
-        <AcceptButton token={token} />
-      ) : (
-        <>
-          {/* shortcut: sign-in lands on /me, not back here; carry the token through the callback if people get lost */}
-          <p className="text-sm font-semibold text-muted">Entre primeiro e depois abra este link de novo.</p>
-          <div className="flex w-full flex-col gap-2">
-            <SignInButton />
-            <GuestButton />
-          </div>
-        </>
-      )}
+      <p className="text-sm font-semibold text-muted">Toque para entrar na equipe. Seu papel é o que a coordenação escolheu no convite.</p>
+      <AcceptButton token={token} />
     </main>
   );
 }

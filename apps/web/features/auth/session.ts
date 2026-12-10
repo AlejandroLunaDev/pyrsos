@@ -1,5 +1,6 @@
 import "server-only";
 import type { TokenPair } from "@repo/contracts";
+import { io } from "next/cache";
 import { cookies, headers } from "next/headers";
 import * as React from "react";
 import { readAuthConfig } from "./config";
@@ -27,6 +28,7 @@ const taintUniqueValue = (React as unknown as { experimental_taintUniqueValue?: 
 export const getSession = React.cache(async (): Promise<{ accessToken: string } | null> => {
   // The request comes first: at build, the prerender stops here instead of reading settings it does not have.
   const store = await cookies();
+  await io(); // opening the cookie reads the clock: never during a prerender
   const config = readAuthConfig();
   const raw = store.get(sessionCookieName(config.secureCookie))?.value;
   if (!raw) return null;

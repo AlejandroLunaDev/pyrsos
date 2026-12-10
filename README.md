@@ -52,6 +52,24 @@ A factor without data leaves the score together with its weight; the remaining w
 média ≥ 0.40**, otherwise baixa. The API sends the rule and each fire's factors with every answer, so the screen explains
 the same numbers the ranking used.
 
+## Screens (web)
+
+Mobile only: on a wide screen the app stays a phone-width column. To install it, open the web link on the phone, then
+Chrome's menu → "Instalar app" (Android) or Safari's share button → "Adicionar à Tela de Início" (iOS).
+
+| Route | What the person does there |
+|---|---|
+| `/` | Entry (Google or guest); signed in, it opens the open dispatch, the team map, or the home municipality |
+| `/bem-vindo/...` | Onboarding in 4 steps: coordinator (create the team, invite brigadistas) or brigadista (join by invite) |
+| `/municipios`, `/municipios/[id]` | Search a municipality; its map with the fires, the list by priority, and a fire's detail with the rule |
+| `/equipes/[id]` | The team's map: Despachar, Avisar equipe, weather now, where the members are |
+| `/equipes/[id]/despachos` | My dispatches with the next step, and the team's for coordinators; one dispatch with its trail |
+| `/equipes/[id]/equipe` | Members and roles, invitations by link or e-mail; a member's sheet for coordinators |
+| `/equipes/[id]/avisos` | New alert to WhatsApp, and the last 20 to resend |
+| `/aviso/[id]` | The public alert page, no sign-in |
+| `/convite/[token]` | Join a team from an invite link |
+| `/me` | Profile: name, avatar, phone, home municipality, bases, teams, sessions, delete account |
+
 ## Architecture
 
 ```

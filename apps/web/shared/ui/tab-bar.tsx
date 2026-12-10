@@ -9,7 +9,7 @@ const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke
  * The bottom navigation: Mapa, Focos, Despachos, Faísca, Equipe. Inside a team (/equipes/[id]) every tab is the team's;
  * on a municipality without a team (/municipios/[id]) Mapa and Focos are that municipality's and the rest lead to teams.
  */
-export function TabBar() {
+export function TabBar({ openDispatches = 0 }: { openDispatches?: number }) {
   const pathname = usePathname();
   const { id } = useParams<{ id: string }>();
   const team = pathname.startsWith("/equipes/");
@@ -32,7 +32,13 @@ export function TabBar() {
             aria-current={active ? "page" : undefined}
             className={`flex cursor-pointer flex-col items-center gap-0.5 text-[10px] hover:text-primary-dark ${active ? "font-extrabold text-primary" : "font-bold text-muted"}`}
           >
-            {tab.svg}
+            <span className="relative">
+              {tab.svg}
+              {tab.label === "Despachos" && openDispatches > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-terra px-1 text-[10px] font-extrabold text-white">{openDispatches}</span>
+              )}
+            </span>
+            {tab.label === "Despachos" && openDispatches > 0 ? <span className="sr-only">{openDispatches} abertos</span> : null}
             {tab.label}
           </Link>
         );

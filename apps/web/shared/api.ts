@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife, cacheTag, io } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { internalHeaders, readAuthConfig } from "@/features/auth/config";
@@ -46,7 +46,6 @@ async function call<T>(path: string, init: Init, extra: Record<string, string>):
  * honors (ended, or the person banned), the person goes back to the home page.
  */
 export async function api<T>(path: string, init: Init = {}): Promise<T> {
-  await io(); // opening the session reads the clock: never during a prerender
   const token = init.token ?? (await getSession())?.accessToken;
   if (!token) redirect("/");
   try {

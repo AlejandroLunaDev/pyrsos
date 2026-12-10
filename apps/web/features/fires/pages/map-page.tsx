@@ -1,17 +1,17 @@
-import type { Fire, Municipality } from "@repo/contracts";
+import type { Fire, Municipality, Weather } from "@repo/contracts";
 import Image from "next/image";
 import Link from "next/link";
 import { Mascot } from "@/shared/ui/mascot";
 import { Sheet } from "@/shared/ui/sheet";
 import { FireMap } from "../components/fire-map";
 import { PRIORITY_LABEL, PriorityChip, formatScore, maxPriority, shortDate } from "../components/priority";
-import { firePoints, hotMunicipalities, listFires, municipalityBoundary } from "../repository";
+import { firePoints, hotMunicipalities, listFires, municipalityBoundary, municipalityWeather } from "../repository";
 import { PERIODS, type MapQuery } from "../schema";
 
 type Props = {
   municipality: Municipality;
-  /** Team screens: its name on top, the Despachar button, and links under /equipes/[id]. */
-  team?: { name: string };
+  /** Team screens: its name on top, Despachar and Avisar equipe, and links under /equipes/[id]. */
+  team?: { id: string; name: string };
   query: MapQuery;
   /** "/equipes/<id>" or "/municipios/<id>". */
   basePath: string;
@@ -21,10 +21,11 @@ type Props = {
 
 /** The main screen: a municipality's fires on the map, with a bottom sheet of counts and the top fire. */
 export async function MapPage({ municipality, team, query, basePath, members }: Props) {
-  const [page, points, boundary] = await Promise.all([
+  const [page, points, boundary, weather] = await Promise.all([
     listFires({ municipality: municipality.id, period: query.period, pageSize: 1 }),
     firePoints(municipality.id, query.period),
     municipalityBoundary(municipality.id).catch(() => null), // the outline is decoration: the map works without it
+    municipalityWeather(municipality.id),
   ]);
   const top = page.items[0];
   const priority = maxPriority(page.summary);
@@ -123,17 +124,40 @@ export async function MapPage({ municipality, team, query, basePath, members }: 
           }
         >
           {top && <TopFire fire={top} href={`${basePath}/focos/${encodeURIComponent(top.id)}`} />}
+          <WeatherLine weather={weather} />
           {team && top && (
-            <Link
-              href={`${basePath}/focos/${encodeURIComponent(top.id)}#despachar`}
-              className="flex h-10 cursor-pointer items-center justify-center rounded-xl bg-primary text-sm font-extrabold text-white shadow-[0_3px_0_#2c4229] hover:bg-primary-dark"
-            >
-              Despachar
-            </Link>
+            <div className="flex gap-2">
+              <Link
+                href={`${basePath}/focos/${encodeURIComponent(top.id)}#despachar`}
+                className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-primary text-sm font-extrabold text-white shadow-[0_3px_0_#2c4229] hover:bg-primary-dark"
+              >
+                Despachar
+              </Link>
+              <Link href={`/equipes/${team.id}/avisos`} className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border-2 border-primary bg-surface text-sm font-extrabold text-primary-dark hover:bg-sand">
+                Avisar equipe
+              </Link>
+            </div>
           )}
         </Sheet>
       )}
     </main>
+  );
+}
+
+/** Weather now at the municipality: context, never part of the score; nothing when Open-Meteo is down. */
+function WeatherLine({ weather }: { weather: Weather | null }) {
+  if (!weather) return <p className="text-[11px] font-semibold text-muted">Clima indisponível agora.</p>;
+  const n = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl bg-sand px-2.5 py-1.5 text-[11px] font-bold">
+      <span>{n(weather.temperatureC)} °C</span>
+      <span>umidade {n(weather.relativeHumidity)}%</span>
+      <span>
+        vento {weather.windDirection} {n(weather.windSpeedKmh)} km/h
+      </span>
+      {weather.precipitationMm > 0 && <span>chuva {weather.precipitationMm} mm</span>}
+      <span className="ml-auto font-semibold text-muted">Open-Meteo, agora</span>
+    </p>
   );
 }
 

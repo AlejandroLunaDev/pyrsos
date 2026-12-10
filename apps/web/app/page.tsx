@@ -1,13 +1,14 @@
-import Link from "next/link";
+import type { Me } from "@repo/contracts";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { GuestButton, SignInButton } from "@/features/auth/components/auth-buttons";
+import { Entry } from "@/features/auth/components/entry";
 import { getSession } from "@/features/auth/session";
-import { hotMunicipalities } from "@/features/fires/repository";
 import { myOpenDispatches } from "@/features/dispatches/repository";
+import { hotMunicipalities } from "@/features/fires/repository";
+import { me } from "@/features/profile/repository";
 import { myTeams } from "@/features/teams/repository";
+import { ApiError, authApi } from "@/shared/api";
 import { Loading } from "@/shared/ui/loading";
-import { Mascot } from "@/shared/ui/mascot";
 
 export default function Home() {
   return (
@@ -18,35 +19,24 @@ export default function Home() {
 }
 
 /**
- * A brigadista with an open dispatch goes straight to it; a member of a team to its map; anyone else signed in goes to where Brazil burns most today. Without a
- * session: sign in first.
+ * Signed in: the onboarding until it is done; then an open dispatch of mine, else my team's map, else my home
+ * municipality, else where Brazil burns most today. Signed out: the entry screen.
  */
 async function Start() {
   const session = await getSession();
-  if (session) {
-    const [teams, dispatches] = await Promise.all([myTeams(), myOpenDispatches()]);
-    const [active] = dispatches.items;
-    if (active) redirect(`/equipes/${active.teamId}/despachos/${active.id}`);
-    if (teams[0]) redirect(`/equipes/${teams[0].id}`);
-    const [hottest] = await hotMunicipalities("24h");
-    if (hottest) redirect(`/municipios/${hottest.municipality.id}`);
-  }
-  return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
-      <Mascot priority={null} size={132} />
-      <div>
-        <h1 className="font-display text-4xl font-extrabold leading-none">Fogo à Vista</h1>
-        <p className="mt-2 font-semibold text-muted">Focos de calor do INPE por prioridade, para a sua brigada decidir para onde ir.</p>
-      </div>
-      {!session && (
-        <div className="flex flex-col gap-2">
-          <SignInButton />
-          <GuestButton />
-        </div>
-      )}
-      <Link href="/municipios" className="cursor-pointer font-extrabold text-primary underline hover:text-primary-dark">
-        Buscar um município
-      </Link>
-    </main>
-  );
+  if (!session) return <Entry />;
+  // Checked without api(): api() sends a dead session back here, which would loop.
+  const alive = await authApi<Me>("/auth/me", session.accessToken).catch((error) => {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return null;
+    throw error;
+  });
+  if (!alive) return <Entry />;
+  const [user, teams, dispatches] = await Promise.all([me(), myTeams(), myOpenDispatches()]);
+  if (!user.onboardedAt) redirect("/bem-vindo");
+  const [active] = dispatches.items;
+  if (active) redirect(`/equipes/${active.teamId}/despachos/${active.id}`);
+  if (teams[0]) redirect(`/equipes/${teams[0].id}`);
+  if (user.homeMunicipality) redirect(`/municipios/${user.homeMunicipality.id}`);
+  const [hottest] = await hotMunicipalities("24h");
+  redirect(hottest ? `/municipios/${hottest.municipality.id}` : "/municipios");
 }

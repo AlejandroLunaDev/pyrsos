@@ -8,6 +8,6 @@ import { TeamsRepository } from './teams.repository.js';
   imports: [MunicipalitiesModule],
   controllers: [TeamsController],
   providers: [TeamsRepository, TeamAccess],
-  exports: [TeamAccess],
+  exports: [TeamAccess, TeamsRepository],
 })
 export class TeamsModule {}

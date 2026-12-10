@@ -7,5 +7,6 @@ import { DispatchesRepository } from './dispatches.repository.js';
   imports: [TeamsModule],
   controllers: [DispatchesController],
   providers: [DispatchesRepository],
+  exports: [DispatchesRepository],
 })
 export class DispatchesModule {}

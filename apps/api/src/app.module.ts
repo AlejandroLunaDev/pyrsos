@@ -11,6 +11,8 @@ import { FiresModule } from './modules/fires/fires.module.js';
 import { IngestModule } from './modules/ingest/ingest.module.js';
 import { MunicipalitiesModule } from './modules/municipalities/municipalities.module.js';
 import { TeamsModule } from './modules/teams/teams.module.js';
+import { BasesModule } from './modules/bases/bases.module.js';
+import { AlertsModule } from './modules/alerts/alerts.module.js';
 
 /** Health check: public and never rate limited, or Render's checks and an uptime pinger would mark the API down. */
 @OpenToBrowsers()
@@ -26,7 +28,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule, MunicipalitiesModule, FiresModule, TeamsModule, DispatchesModule],
+  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule, MunicipalitiesModule, FiresModule, TeamsModule, DispatchesModule, BasesModule, AlertsModule],
   controllers: [HealthController],
   providers: [
     // Global guards run in this order: who the person is first, then how often they may call.

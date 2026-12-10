@@ -17,7 +17,7 @@ export const MUNICIPALITY_COLUMNS = (sql: Sql, alias = 'municipalities') => sql`
 export class MunicipalitiesRepository {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
-  /** Names that contain the search, unaccented ("pocone" finds Poconé); closest first, then by name. */
+  /** Names that contain the search, unaccented ("pocone" finds Poconé) or misspelled ("pecone"); closest first. */
   async search({
     s,
     page,
@@ -28,11 +28,18 @@ export class MunicipalitiesRepository {
     const term = s
       ? sql`lower(extensions.unaccent(${likeLiteral(s)}))`
       : undefined;
+    // Typos too ("pecone" finds Poconé) from 4 letters on: shorter, almost every name looks alike.
+    const fuzzy =
+      term && s!.trim().length >= 4
+        ? sql`or extensions.word_similarity(${term}, search_name) >= 0.4`
+        : sql``;
     const where = term
-      ? sql`where search_name ilike '%' || ${term} || '%'`
+      ? sql`where search_name ilike '%' || ${term} || '%' ${fuzzy}`
       : sql``;
+    // Names that start with the search first, then the closest; the id breaks ties.
     const orderBy = term
-      ? sql`extensions.similarity(search_name, ${term}) desc, name, id`
+      ? sql`(search_name like ${term} || '%') desc, extensions.word_similarity(${term}, search_name) desc,
+          extensions.similarity(search_name, ${term}) desc, name, id`
       : sql`name, id`;
 
     const [items, [count]] = await Promise.all([

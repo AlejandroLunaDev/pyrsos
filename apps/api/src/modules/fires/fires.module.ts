@@ -7,5 +7,6 @@ import { FiresRepository } from './fires.repository.js';
   imports: [MunicipalitiesModule],
   controllers: [FiresController],
   providers: [FiresRepository],
+  exports: [FiresRepository],
 })
 export class FiresModule {}

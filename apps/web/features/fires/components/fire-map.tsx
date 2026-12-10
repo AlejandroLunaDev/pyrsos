@@ -16,6 +16,7 @@ type Props = {
 };
 
 const COLORS = { alta: "#d63a2a", media: "#e8a020", baixa: "#4c9a4c" } as const;
+const RANK = { alta: 3, media: 2, baixa: 1 } as const;
 // Room for the header on top and the bottom sheet below, so the fires are not hidden behind them.
 const PADDING = { top: 150, bottom: 320, left: 32, right: 32 };
 
@@ -40,27 +41,28 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
     });
     map.current = m;
 
-    m.on("load", () => {
+    m.on("load", async () => {
       if (boundary) {
         m.addSource("boundary", { type: "geojson", data: { type: "Feature", properties: {}, geometry: boundary } });
         m.addLayer({ id: "boundary-fill", type: "fill", source: "boundary", paint: { "fill-color": "#3e5c3a", "fill-opacity": 0.05 } });
         m.addLayer({ id: "boundary-line", type: "line", source: "boundary", paint: { "line-color": "#3e5c3a", "line-width": 2.5, "line-dasharray": [3, 2] } });
       }
-      m.addSource("fires", {
-        type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: points.map((p) => ({
-            type: "Feature",
-            properties: { id: p.id, priority: p.priority, detections: p.detections, badge: p.detections > 1 ? `${p.detections}×` : "" },
-            geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-          })),
-        },
-      });
+      const data = {
+        type: "FeatureCollection" as const,
+        features: points.map((p) => ({
+          type: "Feature" as const,
+          properties: { id: p.id, priority: p.priority, rank: RANK[p.priority], detections: p.detections, badge: p.detections > 1 ? `${p.detections}×` : "" },
+          geometry: { type: "Point" as const, coordinates: [p.lon, p.lat] },
+        })),
+      };
+      // Heat from every fire; markers clustered, each cluster ringed in the color of its highest priority.
+      m.addSource("fires-raw", { type: "geojson", data });
+      m.addSource("fires", { type: "geojson", data, cluster: true, clusterRadius: 48, clusterMaxZoom: 12, clusterProperties: { rank: ["max", ["get", "rank"]] } });
+      const ring = ["match", ["get", "rank"], 3, COLORS.alta, 2, COLORS.media, COLORS.baixa];
       m.addLayer({
         id: "fires-heat",
         type: "heatmap",
-        source: "fires",
+        source: "fires-raw",
         layout: { visibility: heat ? "visible" : "none" },
         paint: {
           "heatmap-weight": ["interpolate", ["linear"], ["get", "detections"], 1, 0.3, 12, 1],
@@ -70,26 +72,55 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         },
       });
       m.addLayer({
+        id: "clusters",
+        type: "circle",
+        source: "fires",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-radius": ["step", ["get", "point_count"], 18, 10, 22, 50, 27],
+          "circle-color": "#ffffff",
+          "circle-stroke-width": 5,
+          "circle-stroke-color": ring as mapboxgl.ExpressionSpecification,
+        },
+      });
+      m.addLayer({
+        id: "cluster-count",
+        type: "symbol",
+        source: "fires",
+        filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 14, "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"], "text-allow-overlap": true },
+        paint: { "text-color": "#26221c" },
+      });
+      m.addLayer({
         id: "fires-dot",
         type: "circle",
         source: "fires",
+        filter: ["!", ["has", "point_count"]],
         paint: {
           "circle-radius": ["match", ["get", "priority"], "alta", 20, "media", 17, 14],
           "circle-color": "#ffffff",
           "circle-stroke-width": 3,
-          "circle-stroke-color": ["match", ["get", "priority"], "alta", COLORS.alta, "media", COLORS.media, COLORS.baixa],
+          "circle-stroke-color": ring as mapboxgl.ExpressionSpecification,
         },
       });
-      for (const priority of ["alta", "media", "baixa"] as const) {
-        m.loadImage(`/brand/flame-${priority}.png`, (error, image) => {
-          if (error || !image || m.hasImage(`flame-${priority}`)) return;
-          m.addImage(`flame-${priority}`, image);
-        });
-      }
+      // The flames must exist before the layer that draws them.
+      await Promise.all(
+        (["alta", "media", "baixa"] as const).map(
+          (priority) =>
+            new Promise<void>((resolve) =>
+              m.loadImage(`/brand/flame-${priority}.png`, (error, image) => {
+                if (!error && image && !m.hasImage(`flame-${priority}`)) m.addImage(`flame-${priority}`, image);
+                resolve();
+              }),
+            ),
+        ),
+      );
+      if (!map.current) return; // unmounted while the images loaded
       m.addLayer({
         id: "fires-icon",
         type: "symbol",
         source: "fires",
+        filter: ["!", ["has", "point_count"]],
         layout: {
           "icon-image": ["concat", "flame-", ["get", "priority"]],
           "icon-size": ["match", ["get", "priority"], "alta", 0.11, "media", 0.095, 0.08],
@@ -106,8 +137,19 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         const id = (event.features?.[0] as { properties?: { id?: unknown } } | undefined)?.properties?.id;
         if (typeof id === "string") router.push(`${fireHref}/${encodeURIComponent(id)}`);
       });
-      m.on("mouseenter", "fires-dot", () => (m.getCanvas().style.cursor = "pointer"));
-      m.on("mouseleave", "fires-dot", () => (m.getCanvas().style.cursor = ""));
+      m.on("click", "clusters", (event) => {
+        const feature = event.features?.[0] as { properties?: { cluster_id?: number }; geometry?: { coordinates?: [number, number] } } | undefined;
+        const clusterId = feature?.properties?.cluster_id;
+        const center = feature?.geometry?.coordinates;
+        if (clusterId === undefined || !center) return;
+        (m.getSource("fires") as mapboxgl.GeoJSONSource).getClusterExpansionZoom(clusterId, (error, zoom) => {
+          if (!error && typeof zoom === "number") m.easeTo({ center, zoom });
+        });
+      });
+      for (const layer of ["fires-dot", "clusters"]) {
+        m.on("mouseenter", layer, () => (m.getCanvas().style.cursor = "pointer"));
+        m.on("mouseleave", layer, () => (m.getCanvas().style.cursor = ""));
+      }
     });
 
     return () => {
@@ -167,7 +209,10 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
 
   return (
     <>
-      <div ref={container} className="absolute inset-0" aria-label="Mapa dos focos do município" role="region" />
+      {/* mapbox-gl.css sets the map container to position: relative, so the container fills an absolute wrapper. */}
+      <div className="absolute inset-0">
+        <div ref={container} className="size-full" aria-label="Mapa dos focos do município" role="region" />
+      </div>
       <button
         type="button"
         onClick={toggleHeat}

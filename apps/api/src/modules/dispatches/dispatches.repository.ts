@@ -74,6 +74,7 @@ export class DispatchesRepository {
     { teamId: string; team: string; userId: string; name: string | null; busy: { dispatchId: string; status: string; municipality: string | null } | null; locationMinutesAgo: number | null }[]
   > {
     return this.sql`
+      select * from (
       select t.id as "teamId", t.name as team, u.id as "userId", u.name,
         (select json_build_object('dispatchId', d.id, 'status', d.status, 'municipality', mu.name)
          from public.dispatch_assignees a join public.dispatches d on d.id = a.dispatch_id
@@ -83,7 +84,7 @@ export class DispatchesRepository {
          where l.user_id = u.id) as "locationMinutesAgo"
       from public.team_members tm join public.teams t on t.id = tm.team_id join public.users u on u.id = tm.user_id
       where tm.team_id = any(${teamIds}::uuid[]) and tm.role = 'brigadista'
-      order by t.name, busy is not null, u.name nulls last` as never;
+      ) a order by team, busy is not null, name nulls last` as never;
   }
 
   /** How many of these people are brigadistas of the team. */

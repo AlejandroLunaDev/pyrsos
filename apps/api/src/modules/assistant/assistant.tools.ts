@@ -1,5 +1,5 @@
 import type { DispatchProposal, FirePeriod } from '@repo/contracts';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import type { Tool } from '../../core/ai/ai.module.js';
 import { DispatchesRepository } from '../dispatches/dispatches.repository.js';
@@ -94,6 +94,8 @@ const refuse = (message: string) => ({ content: json({ erro: message }) });
 /** Runs a tool call with checked arguments. Results go back to the model as data, never as instructions. */
 @Injectable()
 export class AssistantTools {
+  private readonly logger = new Logger('AssistantTools');
+
   constructor(
     private readonly municipalities: MunicipalitiesRepository,
     private readonly fires: FiresRepository,
@@ -102,7 +104,17 @@ export class AssistantTools {
     private readonly teams: TeamsRepository,
   ) {}
 
+  /** A tool that fails tells the model so; the conversation never fails with it. */
   async run(name: string, rawArgs: string, ctx: ToolContext): Promise<ToolResult> {
+    try {
+      return await this.call(name, rawArgs, ctx);
+    } catch (error) {
+      this.logger.error(`${name} failed: ${(error as Error).message}`);
+      return refuse('não consegui consultar agora');
+    }
+  }
+
+  private async call(name: string, rawArgs: string, ctx: ToolContext): Promise<ToolResult> {
     const schema = args[name as keyof typeof args];
     if (!schema) return refuse(`ferramenta desconhecida: ${name}`);
     let input: unknown;

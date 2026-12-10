@@ -153,7 +153,18 @@ export class AssistantTools {
         const { equipeId } = a as { equipeId?: string };
         const ids = equipeId ? ctx.teams.filter((t) => t.id === equipeId).map((t) => t.id) : ctx.teams.map((t) => t.id);
         if (ids.length === 0) return refuse(equipeId ? 'equipe não encontrada' : 'a pessoa não tem equipes');
-        return { content: json(await this.dispatches.availability(ids)) };
+        const rows = await this.dispatches.availability(ids);
+        return {
+          content: json(
+            rows.map((r) => ({
+              equipe: r.team,
+              nome: r.name,
+              userId: r.userId,
+              estado: r.busy ? `em despacho (${r.busy.status}${r.busy.municipality ? `, ${r.busy.municipality}` : ''})` : 'livre',
+              posicaoHaMinutos: r.locationMinutesAgo,
+            })),
+          ),
+        };
       }
       default:
         return this.propose(a, ctx);

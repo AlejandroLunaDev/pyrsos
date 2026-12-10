@@ -75,17 +75,3 @@ export type AuthErrorCode =
   | "identity_unavailable"
   /** 429 */
   | "too_many_requests";
-
-// The example module. Replace it with the challenge's own areas, keeping the same shape.
-
-export type ItemSort = "relevance" | "rating" | "newest" | "name";
-
-export type Item = {
-  id: number;
-  name: string;
-  category: string;
-  /** 0 to 10. */
-  rating: number;
-  votes: number;
-  createdAt: string;
-};

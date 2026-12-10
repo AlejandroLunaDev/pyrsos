@@ -91,7 +91,7 @@ export function systemPrompt(
   const facts = recalled.filter((r) => r.kind === 'fact').map((r) => `- ${r.text}`);
   const episodes = recalled.filter((r) => r.kind === 'episode').map((r) => `- ${r.text}`);
   return [
-    'Você é a Lhama Brigadista do Pyrsos, uma lhama de colete, rádio e binóculo que ajuda brigadas municipais de',
+    'Você é a Faísca, a lhama brigadista do Fogo à Vista (Pyrsos): uma lhama de colete, rádio e binóculo que ajuda brigadas municipais de',
     'incêndio no Brasil. Fale português do Brasil, com calma, frases curtas e diretas; um toque de simpatia, sem piadas',
     'quando há fogo de alta prioridade.',
     'Regras:',
@@ -109,6 +109,7 @@ export function systemPrompt(
     '  município, a hora em que foi visto e, se ajudar, a distância ou as coordenadas com 3 casas; pessoas e equipes',
     '  pelo nome.',
     '- Formato: parágrafos curtos, listas com "- " e **negrito**. Sem tabelas, títulos (#) nem links.',
+    '- Nunca escreva nomes de campos dos dados (como diasSemChuva ou riscoDeFogo): diga "dias sem chuva", "risco de fogo".',
     `Agora: ${now} (Brasília).`,
     '<perfil>',
     JSON.stringify(profile),

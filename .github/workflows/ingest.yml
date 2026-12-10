@@ -1,0 +1,27 @@
+# Loads INPE's latest fires into the API every 30 minutes. It also keeps Render's free instance awake (it sleeps after
+# 15 idle minutes). Needs two repository secrets: API_URL (https://<service>.onrender.com) and INTERNAL_SECRET.
+name: ingest
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: POST /ingest
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          INTERNAL_SECRET: ${{ secrets.INTERNAL_SECRET }}
+        run: |
+          # A sleeping instance takes about a minute to wake: wait for /health before ingesting.
+          for i in $(seq 1 12); do
+            curl -sf --max-time 20 "$API_URL/health" && break
+            sleep 10
+          done
+          curl -sf --max-time 240 -X POST "$API_URL/ingest" -H "x-internal-secret: $INTERNAL_SECRET"

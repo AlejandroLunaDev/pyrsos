@@ -15,7 +15,10 @@ export const viewport: Viewport = { themeColor: "#3e5c3a" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${baloo.variable} ${nunito.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-medium">{children}</body>
+      {/* Mobile only (installable PWA, no desktop layout): on a wide screen the app stays a phone-width column. */}
+      <body className="min-h-full font-medium">
+        <div className="relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col bg-bg shadow-[0_0_40px_rgba(38,34,28,.12)]">{children}</div>
+      </body>
     </html>
   );
 }

@@ -27,6 +27,7 @@ export async function MapPage({ municipality, team, query, basePath }: Props) {
   const priority = maxPriority(page.summary);
   const dataDate = top?.riskDataDate ?? null;
   const href = (period: string) => `${basePath}?period=${period}&heat=${query.heat}`;
+  const bottom = team ? "bottom-[72px]" : "bottom-0"; // above the tab bar, which only team screens have
 
   return (
     <main className="relative h-dvh overflow-hidden bg-[#ede6d3]">
@@ -82,16 +83,17 @@ export async function MapPage({ municipality, team, query, basePath }: Props) {
       </div>
 
       {page.summary.total === 0 ? (
-        <EmptyState period={query.period} />
+        <EmptyState period={query.period} bottom={bottom} />
       ) : (
         <>
-          <Link href="/chat" aria-label="Falar com a Faísca" className="absolute bottom-[344px] left-3 z-10 flex cursor-pointer items-end gap-2">
-            <Mascot priority={priority} />
-            <span className="max-w-[170px] rounded-[16px_16px_16px_4px] bg-surface px-3 py-2 text-[13px] font-bold leading-snug shadow-[0_4px_12px_rgba(38,34,28,.16)]">
-              {speech(page.summary)}
-            </span>
-          </Link>
-          <section aria-labelledby="sheet-title" className="absolute inset-x-0 bottom-[72px] z-10 flex flex-col gap-2.5 rounded-t-[26px] bg-bg px-4 pb-3.5 pt-2 shadow-[0_-8px_24px_rgba(38,34,28,.16)]">
+          <section aria-labelledby="sheet-title" className={`absolute inset-x-0 z-10 flex flex-col gap-2.5 rounded-t-[26px] bg-bg px-4 pb-3.5 pt-2 shadow-[0_-8px_24px_rgba(38,34,28,.16)] ${bottom}`}>
+            {/* Faísca sits on top of the sheet, whatever its height. */}
+            <Link href="/chat" aria-label="Falar com a Faísca" className="absolute bottom-full left-3 mb-3 flex cursor-pointer items-end gap-2">
+              <Mascot priority={priority} />
+              <span className="max-w-[170px] rounded-[16px_16px_16px_4px] bg-surface px-3 py-2 text-[13px] font-bold leading-snug text-ink shadow-[0_4px_12px_rgba(38,34,28,.16)]">
+                {speech(page.summary)}
+              </span>
+            </Link>
             <span className="h-[5px] w-11 self-center rounded-sm bg-[#d5ccbd]" aria-hidden="true" />
             <div className="flex items-baseline justify-between">
               <h2 id="sheet-title" className="font-display text-[22px] font-extrabold">
@@ -150,7 +152,7 @@ function TopFire({ fire, href }: { fire: Fire; href: string }) {
 }
 
 /** No fires in the period: Faísca calm, and where Brazil is burning instead. */
-async function EmptyState({ period }: { period: MapQuery["period"] }) {
+async function EmptyState({ period, bottom }: { period: MapQuery["period"]; bottom: string }) {
   const hot = await hotMunicipalities(period);
   return (
     <>
@@ -161,7 +163,7 @@ async function EmptyState({ period }: { period: MapQuery["period"] }) {
           <p className="text-sm font-semibold text-muted">Tudo calmo no município. Eu fico de olho.</p>
         </div>
       </div>
-      <section aria-labelledby="hot-title" className="absolute inset-x-0 bottom-[72px] z-10 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto rounded-t-[26px] bg-bg px-4 pb-3.5 pt-2 shadow-[0_-8px_24px_rgba(38,34,28,.16)]">
+      <section aria-labelledby="hot-title" className={`absolute inset-x-0 z-10 flex max-h-[45dvh] ${bottom} flex-col gap-2 overflow-y-auto rounded-t-[26px] bg-bg px-4 pb-3.5 pt-2 shadow-[0_-8px_24px_rgba(38,34,28,.16)]`}>
         <span className="h-[5px] w-11 shrink-0 self-center rounded-sm bg-[#d5ccbd]" aria-hidden="true" />
         <h2 id="hot-title" className="font-display text-xl font-extrabold">
           Municípios com focos {period === "24h" ? "hoje" : `em ${period}`}

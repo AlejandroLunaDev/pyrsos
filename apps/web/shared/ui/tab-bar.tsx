@@ -18,7 +18,7 @@ export function TabBar() {
     { href: "/equipes", label: "Equipe", exact: true, svg: <svg {...icon} strokeLinecap="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.6 3.5 5.2" /></svg> },
   ];
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 grid h-18 grid-cols-5 items-center border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Principal" className="fixed bottom-0 left-1/2 z-20 grid h-18 w-full max-w-[440px] -translate-x-1/2 grid-cols-5 items-center border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
       {tabs.map((tab) => {
         const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
         return (

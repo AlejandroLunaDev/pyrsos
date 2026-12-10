@@ -20,8 +20,9 @@
   --font-display: var(--font-baloo), var(--font-nunito), system-ui, sans-serif;
 }
 
+/* The page behind the phone-width column (layout.tsx); the app itself paints --color-bg. */
 body {
-  background: var(--color-bg);
+  background: #e3dccd;
   color: var(--color-ink);
   font-family: var(--font-sans);
 }

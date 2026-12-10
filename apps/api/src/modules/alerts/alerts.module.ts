@@ -10,5 +10,6 @@ import { AlertsRepository } from './alerts.repository.js';
   imports: [BasesModule, FiresModule, MunicipalitiesModule, TeamsModule],
   controllers: [AlertsController],
   providers: [AlertsRepository],
+  exports: [AlertsRepository],
 })
 export class AlertsModule {}

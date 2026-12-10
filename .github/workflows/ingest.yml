@@ -1,10 +1,10 @@
-# Loads INPE's latest fires into the API every 30 minutes. It also keeps Render's free instance awake (it sleeps after
+# Loads INPE's latest fires into the API every 14 minutes, which also keeps Render's free instance awake (it sleeps after
 # 15 idle minutes). Needs two repository secrets: API_URL (https://<service>.onrender.com) and INTERNAL_SECRET.
 name: ingest
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/14 * * * *"
   workflow_dispatch:
 
 permissions: {}

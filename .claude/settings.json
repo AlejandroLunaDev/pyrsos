@@ -1,0 +1,40 @@
+{
+  "claudeMdExcludes": [
+    "C:/Users/aleja/.claude/CLAUDE.md",
+    "C:\\Users\\aleja\\.claude\\CLAUDE.md"
+  ],
+  "outputStyle": "default",
+  "model": "opus",
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": false,
+    "engram@engram": false,
+    "github@claude-plugins-official": false,
+    "huggingface-skills@claude-plugins-official": false,
+    "supabase@claude-plugins-official": false,
+    "superdesign@claude-plugins-official": false,
+    "pr-review-toolkit@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false,
+    "code-simplifier@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
+    "playwright@claude-plugins-official": false
+  },
+  "skillOverrides": {
+    "branch-pr": "off",
+    "chained-pr": "off",
+    "issue-creation": "off",
+    "work-unit-commits": "off",
+    "skill-registry": "off",
+    "rdd-defect-workflow": "off",
+    "gentle-ai-bench": "off",
+    "systemic-issue-triage": "off",
+    "orchestration": "off",
+    "squad": "off",
+    "judgment-day": "off",
+    "go-testing": "off"
+  },
+  "enableAllProjectMcpServers": true
+}

@@ -1,0 +1,26 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+## This app
+
+- Rules shared with the API are in the root `AGENTS.md`. Folders: `app/` routes only, `features/<area>/` (copy
+  `features/items`), `shared/` for what has no area.
+- Before using a Next API, read its page in `node_modules/next/dist/docs/` (this version changed caching, `proxy.ts`,
+  `error.tsx` props: `retry`, not `reset`).
+- `next.config.ts` has `cacheComponents: true`: a read of searchParams, cookies or headers goes inside `<Suspense>`.
+- Everything clickable gets `cursor-pointer` and a hover state; every input has a label.

@@ -1,0 +1,33 @@
+import { Controller, Get, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
+import { DatabaseModule } from './core/database/database.module.js';
+import { RateLimitModule } from './core/rate-limit/rate-limit.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { OpenToBrowsers } from './modules/auth/public.decorator.js';
+import { ItemsModule } from './modules/items/items.module.js';
+
+/** Health check: public and never rate limited, or Render's checks and an uptime pinger would mark the API down. */
+@OpenToBrowsers()
+// Named: a bare @SkipThrottle() skips only a throttler called "default".
+@SkipThrottle({ burst: true, daily: true })
+@Controller('health')
+class HealthController {
+  /** Render's health check; also what an uptime pinger hits so the free instance does not sleep. */
+  @Get()
+  health(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({
+  imports: [DatabaseModule, RateLimitModule, AuthModule, ItemsModule],
+  controllers: [HealthController],
+  providers: [
+    // Global guards run in this order: who the person is first, then how often they may call.
+    { provide: APP_GUARD, useExisting: AuthGuard },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
+})
+export class AppModule {}

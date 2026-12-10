@@ -1,0 +1,4 @@
+apps/web/.env.local
+apps/api/.env
+apps/engine/.env
+apps/engine/data

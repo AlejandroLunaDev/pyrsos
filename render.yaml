@@ -1,0 +1,29 @@
+# Full mode only: the API on Render's free plan. Web-only mode deletes this file with apps/api.
+# Build from the repo root (no rootDir): pnpm needs the workspace manifest, the lockfile and packages/.
+services:
+  - type: web
+    name: api
+    runtime: node
+    plan: free
+    # Next to Supabase's us-east-1 and Vercel's default function region (iad1).
+    region: virginia
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter api build
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /health
+    buildFilter:
+      paths: [apps/api/**, packages/**, package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: INTERNAL_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

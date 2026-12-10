@@ -6,8 +6,8 @@ import { ROLES } from "../schema";
 
 const ROLE_LABEL = { brigadista: "Brigadista", coordenador: "Coordenador" } as const;
 
-/** Role picker, a one-time invite link to share, and an email pre-registration. */
-export function InviteForms({ teamId, teamName }: { teamId: string; teamName: string }) {
+/** Role picker, a one-time invite link to share, and an email pre-registration. Onboarding invites brigadistas only. */
+export function InviteForms({ teamId, teamName, pickRole = true }: { teamId: string; teamName: string; pickRole?: boolean }) {
   const [role, setRole] = useState<(typeof ROLES)[number]>("brigadista");
   const [link, setLink] = useState<{ url?: string; error?: string }>({});
   const [copied, setCopied] = useState(false);
@@ -20,7 +20,7 @@ export function InviteForms({ teamId, teamName }: { teamId: string; teamName: st
       <h2 id="invite-title" className="font-display text-lg font-extrabold">
         Convidar para {teamName}
       </h2>
-      <div role="group" aria-label="Papel" className="flex gap-1.5">
+      {pickRole && <div role="group" aria-label="Papel" className="flex gap-1.5">
         {ROLES.map((r) => (
           <button
             key={r}
@@ -35,7 +35,7 @@ export function InviteForms({ teamId, teamName }: { teamId: string; teamName: st
             {ROLE_LABEL[r]}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="flex flex-col gap-2 rounded-[14px] bg-sand p-3">
         <span className="text-xs font-extrabold text-muted">LINK DE CONVITE · vale 14 dias</span>

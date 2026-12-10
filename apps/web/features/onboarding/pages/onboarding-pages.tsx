@@ -148,7 +148,7 @@ export async function DonePage({ searchParams }: { searchParams: SearchParams })
           </span>
         )}
       </div>
-      {team && coordinator && <InviteForms teamId={team.id} teamName={team.name} />}
+      {team && coordinator && <InviteForms teamId={team.id} teamName={team.name} pickRole={false} />}
       {team && !coordinator && (
         <section className={card}>
           <p className="flex items-center gap-2.5 text-sm font-semibold">

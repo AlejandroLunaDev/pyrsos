@@ -22,14 +22,20 @@ export class SupabaseIdentity {
   /** Null when Supabase refuses the token or it carries no Google identity. */
   async verify(token: string): Promise<GoogleIdentity | null> {
     const response = await fetch(this.url, {
-      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}` },
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        authorization: `Bearer ${token}`,
+      },
       signal: AbortSignal.timeout(10_000),
     }).catch(() => null);
-    if (response && response.status >= 400 && response.status < 500) return null;
+    if (response && response.status >= 400 && response.status < 500)
+      return null;
     if (!response?.ok) throw identityUnavailable();
 
     const user = (await response.json()) as SupabaseUser;
-    const data = user.identities?.find((identity) => identity.provider === 'google')?.identity_data;
+    const data = user.identities?.find(
+      (identity) => identity.provider === 'google',
+    )?.identity_data;
     if (!data || typeof data.sub !== 'string' || !data.sub) return null;
     return {
       googleSub: data.sub,
@@ -39,4 +45,5 @@ export class SupabaseIdentity {
   }
 }
 
-const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+const text = (value: unknown) =>
+  typeof value === 'string' && value ? value : null;

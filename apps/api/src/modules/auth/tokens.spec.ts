@@ -7,7 +7,10 @@ describe('access tokens', () => {
   it('round-trips the subject and the session', async () => {
     const token = await signAccessToken({ sub: 'u', sid: 's' }, SECRET, 60);
 
-    await expect(verifyAccessToken(token, SECRET)).resolves.toEqual({ sub: 'u', sid: 's' });
+    await expect(verifyAccessToken(token, SECRET)).resolves.toEqual({
+      sub: 'u',
+      sid: 's',
+    });
   });
 
   it('rejects a token signed with another secret', async () => {

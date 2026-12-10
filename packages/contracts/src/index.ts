@@ -98,19 +98,45 @@ export type FirePriority = "alta" | "media" | "baixa";
 export type FirePeriod = "24h" | "48h" | "7d";
 export type FireSort = "priority" | "recent" | "distance";
 
+/** The four inputs of the score, each 0 to 1; null is "sem dado", left out with its weight. */
+export type FireFactors = {
+  /** INPE's risco_fogo. */
+  fireRisk: number | null;
+  /** min(days without rain, 30) / 30. */
+  dryness: number | null;
+  /** Half how often it was seen (12 detections or more = 1), half how recently (now = 1, 24 h ago = 0). */
+  persistence: number;
+  /** FRP percentile among the same satellite's fires of the last 7 days: FRP is not comparable across satellites. */
+  frp: number | null;
+};
+
 /**
- * One heat spot. null means "sem dado". Priority rule (points): fire risk >= 0.7 → 2, >= 0.4 → 1; days without rain
- * >= 10 → 2, >= 4 → 1; FRP >= 50 MW → 2, >= 10 → 1; detected in the last 6 h → 1. Alta >= 5, media 3-4, baixa 0-2.
+ * The priority rule, sent with every list so the screen explains the very numbers the API used:
+ * score = Σ weight × factor over the factors that have data, divided by the sum of those weights.
+ */
+export type PriorityRule = {
+  weights: Record<keyof FireFactors, number>;
+  /** score >= alta → alta; >= media → media; else baixa. */
+  thresholds: { alta: number; media: number };
+};
+
+/**
+ * One fire: INPE's detections of the same spot (same point to ~100 m, same municipality) grouped, because GOES-19
+ * reports the same pixel every 10 minutes. Values are the latest detection's unless said otherwise. null = "sem dado".
  */
 export type Fire = {
-  /** INPE's id. */
+  /** INPE's id of the latest detection: what a dispatch points to. */
   id: string;
   lat: number;
   lon: number;
   /** ISO 8601, UTC. */
-  detectedAt: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
   /** "08/12/2026 21:30" in the municipality's own clock (UTC-3, -4 or -5). */
-  localTime: string;
+  firstSeenLocal: string;
+  lastSeenLocal: string;
+  /** How many detections this fire grouped: "detectado 14×". */
+  detections: number;
   satellite: string;
   municipalityId: number;
   municipality: string;
@@ -121,14 +147,17 @@ export type Fire = {
   daysWithoutRain: number | null;
   /** mm. */
   precipitation: number | null;
-  /** Fire radiative power, MW. */
+  /** Fire radiative power, MW: the strongest detection of the group. */
   frp: number | null;
   /**
-   * INPE fills risk and days without rain only the next day: when this fire has none yet, the municipality's latest
-   * known values are used and this is true. Show them as "estimado".
+   * INPE fills risk and days without rain only the next day. When this fire has none yet, they come from the
+   * municipality's latest complete data and this is true; `riskDataDate` says from when ("Dados de 08/12").
    */
   estimated: boolean;
-  /** 0 to 7. */
+  /** "08/12/2026": the local date of the risk and days without rain shown, or null when there are none. */
+  riskDataDate: string | null;
+  factors: FireFactors;
+  /** 0 to 1. */
   score: number;
   priority: FirePriority;
   /** Only when the request sent `near`. */
@@ -137,14 +166,24 @@ export type Fire = {
 
 /** GET /fires?municipality=&period=&sort=&near=lat,lon&page=&pageSize= */
 export type FiresPage = Page<Fire> & {
-  /** Counts of the whole period, not just this page. */
-  summary: Record<FirePriority, number> & { total: number };
+  /** Counts of the whole period (fires, not detections), not just this page. */
+  summary: Record<FirePriority, number> & { total: number; detections: number };
+  rule: PriorityRule;
   /** When the last INPE file was loaded (ISO 8601), or null before the first load. */
   updatedAt: string | null;
 };
 
-/** GET /fires/map?municipality=&period=: every fire of the period for the map, at most 2,000. */
-export type FirePoint = Pick<Fire, "id" | "lat" | "lon" | "priority">;
+/** GET /fires/map?municipality=&period=: every fire of the period for the map and its heatmap, at most 2,000. */
+export type FirePoint = Pick<Fire, "id" | "lat" | "lon" | "priority" | "detections">;
+
+/** GET /fires/hot?period=&limit=: where Brazil is burning, most alta fires first (the home when mine is quiet). */
+export type HotMunicipality = {
+  municipality: Municipality;
+  alta: number;
+  total: number;
+  /** The highest priority among its fires. */
+  maxPriority: FirePriority;
+};
 
 /** The `error.code` of a fires error. */
 export type FiresErrorCode = "municipality_not_found";

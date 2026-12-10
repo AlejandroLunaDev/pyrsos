@@ -1,4 +1,4 @@
-import type { FirePeriod, FireSort } from '@repo/contracts';
+import type { FirePeriod, FireSort, PriorityRule } from '@repo/contracts';
 import { z } from 'zod';
 
 const PERIODS = ['24h', '48h', '7d'] as const satisfies readonly FirePeriod[];
@@ -12,6 +12,15 @@ export const PERIOD_HOURS: Record<FirePeriod, number> = {
   '24h': 24,
   '48h': 48,
   '7d': 168,
+};
+
+/**
+ * Risk and dryness weigh most; FRP least, and only as a percentile within its satellite. Sent with every list so the
+ * screen explains the numbers the API used. Weights sum to 1.
+ */
+export const PRIORITY_RULE: PriorityRule = {
+  weights: { fireRisk: 0.4, dryness: 0.25, persistence: 0.2, frp: 0.15 },
+  thresholds: { alta: 0.65, media: 0.4 },
 };
 
 /** "lat,lon": where the brigade is (live location or its base). Never stored or logged. */
@@ -53,3 +62,10 @@ export const firesMapQuery = z.object({
   period: firesQuery.shape.period,
 });
 export type FiresMapQuery = z.infer<typeof firesMapQuery>;
+
+/** GET /fires/hot: where Brazil is burning in the period. */
+export const hotQuery = z.object({
+  period: firesQuery.shape.period.default('24h'),
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+export type HotQuery = z.infer<typeof hotQuery>;

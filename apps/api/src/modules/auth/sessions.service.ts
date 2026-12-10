@@ -1,9 +1,23 @@
 import type { TokenPair } from '@repo/contracts';
 import { Injectable } from '@nestjs/common';
 import { env } from '../../core/config/env.js';
-import { invalidRefreshToken, refreshDeadlinePassed, unauthorized, userBanned } from './auth.errors.js';
-import { AuthRepository, type RevokedReason, type SessionRow } from './auth.repository.js';
-import { hashToken, newRefreshToken, signAccessToken, verifyAccessToken } from './tokens.js';
+import {
+  invalidRefreshToken,
+  refreshDeadlinePassed,
+  unauthorized,
+  userBanned,
+} from './auth.errors.js';
+import {
+  AuthRepository,
+  type RevokedReason,
+  type SessionRow,
+} from './auth.repository.js';
+import {
+  hashToken,
+  newRefreshToken,
+  signAccessToken,
+  verifyAccessToken,
+} from './tokens.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 /** A refresh token unused this long ends the session; the guest cleanup uses the same 30 days. */
@@ -37,7 +51,11 @@ export class SessionsService {
 
   async open(userId: string, client: Client): Promise<TokenPair> {
     const expiresAt = new Date(Date.now() + SESSION_ABSOLUTE_MS);
-    const sessionId = await this.repository.createSession({ userId, ...client, expiresAt });
+    const sessionId = await this.repository.createSession({
+      userId,
+      ...client,
+      expiresAt,
+    });
     return this.pair(userId, sessionId, expiresAt);
   }
 
@@ -48,7 +66,9 @@ export class SessionsService {
   async rotate(refreshToken: string, deadline: number): Promise<TokenPair> {
     if (Date.now() > deadline) throw refreshDeadlinePassed();
 
-    const token = await this.repository.findRefreshToken(hashToken(refreshToken));
+    const token = await this.repository.findRefreshToken(
+      hashToken(refreshToken),
+    );
     if (!token) throw invalidRefreshToken();
     const session = await this.repository.findSession(token.sessionId);
     if (!session || !live(session)) throw invalidRefreshToken();
@@ -77,9 +97,14 @@ export class SessionsService {
     const claims = await verifyAccessToken(token, env.JWT_SECRET);
     if (!claims) throw unauthorized();
     const session = await this.repository.findSession(claims.sid);
-    if (!session || session.userId !== claims.sub || !live(session)) throw unauthorized();
+    if (!session || session.userId !== claims.sub || !live(session))
+      throw unauthorized();
     if (session.bannedAt) throw userBanned();
-    return { userId: session.userId, sessionId: session.id, guest: session.guest };
+    return {
+      userId: session.userId,
+      sessionId: session.id,
+      guest: session.guest,
+    };
   }
 
   revoke(sessionId: string, reason: RevokedReason): Promise<void> {
@@ -90,16 +115,31 @@ export class SessionsService {
     return this.repository.revokeUserSessions(userId, 'logout_all', new Date());
   }
 
-  private async pair(userId: string, sessionId: string, sessionEnds: Date): Promise<TokenPair> {
+  private async pair(
+    userId: string,
+    sessionId: string,
+    sessionEnds: Date,
+  ): Promise<TokenPair> {
     const refreshToken = newRefreshToken();
-    const expiresAt = new Date(Math.min(Date.now() + REFRESH_IDLE_MS, sessionEnds.getTime()));
-    await this.repository.createRefreshToken(sessionId, hashToken(refreshToken), expiresAt);
+    const expiresAt = new Date(
+      Math.min(Date.now() + REFRESH_IDLE_MS, sessionEnds.getTime()),
+    );
+    await this.repository.createRefreshToken(
+      sessionId,
+      hashToken(refreshToken),
+      expiresAt,
+    );
     return {
-      accessToken: await signAccessToken({ sub: userId, sid: sessionId }, env.JWT_SECRET, ACCESS_TOKEN_TTL_SECONDS),
+      accessToken: await signAccessToken(
+        { sub: userId, sid: sessionId },
+        env.JWT_SECRET,
+        ACCESS_TOKEN_TTL_SECONDS,
+      ),
       accessTokenExpiresIn: ACCESS_TOKEN_TTL_SECONDS,
       refreshToken,
     };
   }
 }
 
-const live = (session: SessionRow) => !session.revokedAt && session.expiresAt.getTime() > Date.now();
+const live = (session: SessionRow) =>
+  !session.revokedAt && session.expiresAt.getTime() > Date.now();

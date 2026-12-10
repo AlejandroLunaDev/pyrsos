@@ -4,7 +4,9 @@ import { AuthGuard, type AuthedRequest } from './auth.guard.js';
 import { OpenToBrowsers, Public } from './public.decorator.js';
 import type { Caller, SessionsService } from './sessions.service.js';
 
-vi.mock('../../core/config/env.js', () => ({ env: { INTERNAL_SECRET: 's'.repeat(32) } }));
+vi.mock('../../core/config/env.js', () => ({
+  env: { INTERNAL_SECRET: 's'.repeat(32) },
+}));
 
 const SECRET = 's'.repeat(32);
 
@@ -21,10 +23,16 @@ describe('AuthGuard', () => {
 
   beforeEach(() => {
     sessions.authenticate.mockReset().mockResolvedValue(caller);
-    guard = new AuthGuard(new Reflector(), sessions as unknown as SessionsService);
+    guard = new AuthGuard(
+      new Reflector(),
+      sessions as unknown as SessionsService,
+    );
   });
 
-  const run = (headers: AuthedRequest['headers'], target: new () => object = Private) => {
+  const run = (
+    headers: AuthedRequest['headers'],
+    target: new () => object = Private,
+  ) => {
     const request: AuthedRequest = { headers };
     const context = {
       getHandler: () => () => {},
@@ -39,7 +47,9 @@ describe('AuthGuard', () => {
     ['a wrong secret', { 'x-internal-secret': 'x'.repeat(32) }],
     ['a secret of another length', { 'x-internal-secret': 'short' }],
   ])('401s with %s, even with a bearer', async (_, headers) => {
-    await expect(run({ ...headers, authorization: 'Bearer t' }).result).rejects.toMatchObject({
+    await expect(
+      run({ ...headers, authorization: 'Bearer t' }).result,
+    ).rejects.toMatchObject({
       status: 401,
       code: 'unauthorized',
     });
@@ -55,12 +65,18 @@ describe('AuthGuard', () => {
   });
 
   it('401s a @Public route without the secret', async () => {
-    await expect(run({}, SignInRoutes).result).rejects.toMatchObject({ status: 401 });
+    await expect(run({}, SignInRoutes).result).rejects.toMatchObject({
+      status: 401,
+    });
   });
 
   it('lets a @Public route in with the secret, with no session, and sets the client', async () => {
     const { request, result } = run(
-      { 'x-internal-secret': SECRET, 'x-client-ip': '1.2.3.4', 'x-client-user-agent': 'UA' },
+      {
+        'x-internal-secret': SECRET,
+        'x-client-ip': '1.2.3.4',
+        'x-client-user-agent': 'UA',
+      },
       SignInRoutes,
     );
 
@@ -86,8 +102,12 @@ describe('AuthGuard', () => {
   });
 
   it('passes the session failure of a protected route through', async () => {
-    sessions.authenticate.mockRejectedValue(Object.assign(new Error('no'), { status: 401 }));
+    sessions.authenticate.mockRejectedValue(
+      Object.assign(new Error('no'), { status: 401 }),
+    );
 
-    await expect(run({ 'x-internal-secret': SECRET }).result).rejects.toMatchObject({ status: 401 });
+    await expect(
+      run({ 'x-internal-secret': SECRET }).result,
+    ).rejects.toMatchObject({ status: 401 });
   });
 });

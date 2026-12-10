@@ -58,6 +58,7 @@ export class IngestService {
       );
       files.push(result);
     }
+    await this.repository.refreshFrpPercentiles();
     return { files, municipalitiesLoaded, boundsLoaded };
   }
 

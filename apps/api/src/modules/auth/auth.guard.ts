@@ -1,4 +1,8 @@
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Injectable,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { env } from '../../core/config/env.js';
 import { unauthorized } from './auth.errors.js';
@@ -34,15 +38,20 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(OPEN_TO_BROWSERS, targets)) return true;
+    if (this.reflector.getAllAndOverride<boolean>(OPEN_TO_BROWSERS, targets))
+      return true;
 
     const request = context.switchToHttp().getRequest<AuthedRequest>();
-    if (!sameSecret(request.headers['x-internal-secret'], env.INTERNAL_SECRET)) throw unauthorized();
+    if (!sameSecret(request.headers['x-internal-secret'], env.INTERNAL_SECRET))
+      throw unauthorized();
     request.clientIp = header(request, 'x-client-ip');
     request.clientUserAgent = header(request, 'x-client-user-agent');
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
+      return true;
 
-    request.caller = await this.sessions.authenticate(header(request, 'authorization'));
+    request.caller = await this.sessions.authenticate(
+      header(request, 'authorization'),
+    );
     request.userId = request.caller.userId;
     return true;
   }

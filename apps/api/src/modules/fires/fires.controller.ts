@@ -1,4 +1,4 @@
-import type { FirePoint, FiresPage } from '@repo/contracts';
+import type { FirePoint, FiresPage, HotMunicipality } from '@repo/contracts';
 import { Controller, Get, Query } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator.js';
@@ -10,6 +10,8 @@ import {
   firesMapQuery,
   firesQuery,
   type FiresQuery,
+  hotQuery,
+  type HotQuery,
 } from './fires.schema.js';
 
 // Public data every visitor shares: no session (the internal secret still is), and a cheap read is not rate limited.
@@ -39,5 +41,13 @@ export class FiresController {
     if (!(await this.municipalities.find(query.municipality)))
       throw municipalityNotFound();
     return this.fires.map(query);
+  }
+
+  /** Brazil-wide: for the home when my municipality is quiet. Must stay above any ':param' route. */
+  @Get('hot')
+  hot(
+    @Query({ schema: hotQuery }) query: HotQuery,
+  ): Promise<HotMunicipality[]> {
+    return this.fires.hot(query);
   }
 }

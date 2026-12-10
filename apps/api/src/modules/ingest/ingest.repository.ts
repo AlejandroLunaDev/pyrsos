@@ -129,4 +129,15 @@ export class IngestRepository {
       returning id`;
     return rows.length;
   }
+
+  /** Each fire's FRP rank within its satellite over the last 7 days: GOES-19 and NOAA FRPs are not comparable. */
+  async refreshFrpPercentiles(): Promise<void> {
+    await this.sql`
+      update public.fires f set frp_percentile = p.pct
+      from (
+        select id, percent_rank() over (partition by satellite order by frp)::real as pct
+        from public.fires where frp is not null and detected_at > now() - interval '7 days'
+      ) p
+      where f.id = p.id and f.frp_percentile is distinct from p.pct`;
+  }
 }

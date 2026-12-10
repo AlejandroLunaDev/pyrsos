@@ -1,61 +1,110 @@
-import type { Fire, FirePoint, FirePriority, FiresPage } from '@repo/contracts';
+import type {
+  Fire,
+  FirePoint,
+  FirePriority,
+  FiresPage,
+  HotMunicipality,
+} from '@repo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 import {
   type FiresMapQuery,
   type FiresQuery,
+  type HotQuery,
   PERIOD_HOURS,
+  PRIORITY_RULE,
 } from './fires.schema.js';
 
 const MAP_LIMIT = 2000;
+const { weights: W, thresholds: T } = PRIORITY_RULE;
 
 @Injectable()
 export class FiresRepository {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
   /**
-   * One municipality's fires of the period, each with its score and priority (the rule is in Fire's doc comment).
-   * INPE fills fire risk and days without rain only the next day: a fire without them borrows the municipality's
-   * latest known values of the last 7 days and is flagged `estimated`. A real value replaces the estimate on the next
-   * ingestion, with nothing to clean up, because nothing estimated is stored.
+   * The fires of a period (one municipality, or all of Brazil), scored. Three cleanups of INPE's data happen here:
+   * - Detections of the same spot (to ~100 m, same municipality) are one fire: GOES-19 reports the same pixel every
+   *   10 minutes. The latest detection speaks for the group; how often and how recently it was seen is `persistence`.
+   * - INPE fills risk and days without rain only the next day: a fire without them takes its municipality's latest
+   *   complete data of the last 7 days, flagged `estimated` with that data's date. Nothing estimated is stored, so the
+   *   real value replaces it on the next ingestion.
+   * - A factor still without data leaves the score with its weight (the weights of the rest are renormalized).
    */
   private ranked(
-    municipality: number,
     hours: number,
+    municipality?: number,
     near?: { lat: number; lon: number },
   ) {
     const sql = this.sql;
-    // Haversine on a 6,371 km sphere: a few hundred rows after the index, so no PostGIS.
+    const only = municipality
+      ? sql`and f.municipality_id = ${municipality}`
+      : sql``;
+    const w = (n: number) => sql`${n}::float8`;
+    // Haversine on a 6,371 km sphere: a few hundred fires after the index, so no PostGIS.
     const distance = near
       ? sql`round((6371 * 2 * asin(sqrt(
-          power(sin(radians(f.lat - ${near.lat}) / 2), 2)
-          + cos(radians(${near.lat})) * cos(radians(f.lat)) * power(sin(radians(f.lon - ${near.lon}) / 2), 2)
+          power(sin(radians(s.lat - ${near.lat}) / 2), 2)
+          + cos(radians(${near.lat})) * cos(radians(s.lat)) * power(sin(radians(s.lon - ${near.lon}) / 2), 2)
         )))::numeric, 1)::float8`
       : sql`null::float8`;
-    const latest = (column: 'fire_risk' | 'days_without_rain') => sql`(
-      select e.${sql(column)} from public.fires e
-      where e.municipality_id = ${municipality} and e.${sql(column)} is not null and e.detected_at > now() - interval '7 days'
-      order by e.detected_at desc limit 1)`;
+    const latest = (column: string, filter = sql`true`) =>
+      sql`(array_agg(${sql(column)} order by f.detected_at desc, f.id) filter (where ${filter}))[1]`;
 
-    // Thresholds compare real with real (0.7::real): a stored 0.7 is 0.69999999 as a double and would miss ">= 0.7".
     return sql`(
-      select f.*, v.risk, v.days, v.estimated, s.score,
-        case when s.score >= 5 then 'alta' when s.score >= 3 then 'media' else 'baixa' end as priority,
+      with latest_risk as (
+        select distinct on (f.municipality_id) f.municipality_id, f.fire_risk, f.days_without_rain,
+          to_char(f.detected_at at time zone f.timezone, 'DD/MM/YYYY') as risk_date
+        from public.fires f
+        where f.fire_risk is not null and f.detected_at > now() - interval '7 days' ${only}
+        order by f.municipality_id, f.detected_at desc
+      ),
+      groups as (
+        select ${latest('id')} as id, ${latest('lat')} as lat, ${latest('lon')} as lon,
+          min(f.detected_at) as first_seen, max(f.detected_at) as last_seen, count(*)::int as detections,
+          ${latest('timezone')} as timezone, ${latest('satellite')} as satellite, f.municipality_id,
+          ${latest('municipality')} as municipality, ${latest('state')} as state,
+          ${latest('biome', sql`f.biome is not null`)} as biome,
+          ${latest('fire_risk', sql`f.fire_risk is not null`)} as own_risk,
+          ${latest('days_without_rain', sql`f.days_without_rain is not null`)} as own_days,
+          (array_agg(to_char(f.detected_at at time zone f.timezone, 'DD/MM/YYYY') order by f.detected_at desc)
+            filter (where f.fire_risk is not null))[1] as own_risk_date,
+          ${latest('precipitation', sql`f.precipitation is not null`)} as precipitation,
+          max(f.frp) as frp, max(f.frp_percentile) as frp_pct
+        from public.fires f
+        where f.detected_at >= now() - make_interval(hours => ${hours}) ${only}
+        group by f.municipality_id, round(f.lat::numeric, 3), round(f.lon::numeric, 3)
+      ),
+      factored as (
+        select g.*,
+          coalesce(g.own_risk, lr.fire_risk) as risk,
+          coalesce(g.own_days, lr.days_without_rain) as days,
+          (g.own_risk is null and lr.fire_risk is not null) or (g.own_days is null and lr.days_without_rain is not null)
+            as estimated,
+          case when g.own_risk is not null then g.own_risk_date else lr.risk_date end as risk_date,
+          -- least() skips nulls (least(null, 30) is 30): a missing value must stay missing.
+          case when coalesce(g.own_days, lr.days_without_rain) is not null
+            then round((least(coalesce(g.own_days, lr.days_without_rain), 30) / 30.0)::numeric, 3)::float8
+          end as dryness,
+          round((0.5 * least(g.detections, 12) / 12.0
+            + 0.5 * greatest(0, 1 - extract(epoch from now() - g.last_seen) / 86400))::numeric, 3)::float8 as persistence
+        from groups g left join latest_risk lr on lr.municipality_id = g.municipality_id
+      ),
+      scored as (
+        select fa.*, round(((
+            ${w(W.fireRisk)} * coalesce(fa.risk, 0) + ${w(W.dryness)} * coalesce(fa.dryness, 0)
+            + ${w(W.persistence)} * fa.persistence + ${w(W.frp)} * coalesce(fa.frp_pct, 0)
+          ) / (
+            ${w(W.fireRisk)} * (fa.risk is not null)::int + ${w(W.dryness)} * (fa.dryness is not null)::int
+            + ${w(W.persistence)} + ${w(W.frp)} * (fa.frp_pct is not null)::int
+          ))::numeric, 3)::float8 as score
+        from factored fa
+      )
+      select s.*,
+        case when s.score >= ${w(T.alta)} then 'alta' when s.score >= ${w(T.media)} then 'media' else 'baixa' end
+          as priority,
         ${distance} as distance_km
-      from public.fires f
-      cross join (select ${latest('fire_risk')} as risk, ${latest('days_without_rain')} as days) est
-      cross join lateral (select
-        coalesce(f.fire_risk, est.risk) as risk,
-        coalesce(f.days_without_rain, est.days) as days,
-        (f.fire_risk is null and est.risk is not null) or (f.days_without_rain is null and est.days is not null) as estimated
-      ) v
-      cross join lateral (select
-          (case when v.risk >= 0.7::real then 2 when v.risk >= 0.4::real then 1 else 0 end)
-        + (case when v.days >= 10 then 2 when v.days >= 4 then 1 else 0 end)
-        + (case when f.frp >= 50 then 2 when f.frp >= 10 then 1 else 0 end)
-        + (case when f.detected_at >= now() - interval '6 hours' then 1 else 0 end) as score
-      ) s
-      where f.municipality_id = ${municipality} and f.detected_at >= now() - make_interval(hours => ${hours})
+      from scored s
     ) ranked`;
   }
 
@@ -69,40 +118,52 @@ export class FiresRepository {
     pageSize,
   }: FiresQuery): Promise<FiresPage> {
     const sql = this.sql;
-    const ranked = () => this.ranked(municipality, PERIOD_HOURS[period], near);
-    // The id last: rows that tie keep one order, so nothing repeats or goes missing between pages.
+    const ranked = () => this.ranked(PERIOD_HOURS[period], municipality, near);
+    // The id last: fires that tie keep one order, so nothing repeats or goes missing between pages.
     const orderBy = {
-      priority: sql`score desc, detected_at desc, id`,
-      recent: sql`detected_at desc, id`,
+      priority: sql`score desc, last_seen desc, id`,
+      recent: sql`last_seen desc, id`,
       distance: sql`distance_km asc nulls last, score desc, id`,
     }[sort];
 
     const [items, [summary], [ingestion]] = await Promise.all([
       sql<Fire[]>`
-        select id, lat, lon, to_json(detected_at) #>> '{}' as "detectedAt",
-          to_char(detected_at at time zone timezone, 'DD/MM/YYYY HH24:MI') as "localTime",
-          satellite, municipality_id as "municipalityId", municipality, state, biome,
-          risk as "fireRisk", days as "daysWithoutRain", precipitation, frp, estimated, score, priority,
-          distance_km as "distanceKm"
+        select id, lat, lon,
+          to_json(first_seen) #>> '{}' as "firstSeenAt", to_json(last_seen) #>> '{}' as "lastSeenAt",
+          to_char(first_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "firstSeenLocal",
+          to_char(last_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "lastSeenLocal",
+          detections, satellite, municipality_id as "municipalityId", municipality, state, biome,
+          risk as "fireRisk", days as "daysWithoutRain", precipitation, frp, estimated, risk_date as "riskDataDate",
+          json_build_object('fireRisk', risk, 'dryness', dryness, 'persistence', persistence, 'frp', frp_pct) as factors,
+          score, priority, distance_km as "distanceKm"
         from ${ranked()}
         order by ${orderBy}
         limit ${pageSize} offset ${(page - 1) * pageSize}`,
-      sql<(Record<FirePriority, number> & { total: number })[]>`
+      sql<
+        (Record<FirePriority, number> & { total: number; detections: number })[]
+      >`
         select count(*) filter (where priority = 'alta')::int as alta,
           count(*) filter (where priority = 'media')::int as media,
           count(*) filter (where priority = 'baixa')::int as baixa,
-          count(*)::int as total
+          count(*)::int as total, coalesce(sum(detections), 0)::int as detections
         from ${ranked()}`,
       sql<{ updatedAt: string | null }[]>`
         select to_json(max(finished_at)) #>> '{}' as "updatedAt" from public.ingestions where status = 'ok'`,
     ]);
-    const counts = summary ?? { alta: 0, media: 0, baixa: 0, total: 0 };
+    const counts = summary ?? {
+      alta: 0,
+      media: 0,
+      baixa: 0,
+      total: 0,
+      detections: 0,
+    };
     return {
       items,
       total: counts.total,
       page,
       pageSize,
       summary: counts,
+      rule: PRIORITY_RULE,
       updatedAt: ingestion?.updatedAt ?? null,
     };
   }
@@ -110,8 +171,26 @@ export class FiresRepository {
   /** Every fire of the period for the map, the most urgent first when the cap cuts. */
   async map({ municipality, period }: FiresMapQuery): Promise<FirePoint[]> {
     return this.sql<FirePoint[]>`
-      select id, lat, lon, priority from ${this.ranked(municipality, PERIOD_HOURS[period])}
-      order by score desc, detected_at desc, id
+      select id, lat, lon, priority, detections from ${this.ranked(PERIOD_HOURS[period], municipality)}
+      order by score desc, last_seen desc, id
       limit ${MAP_LIMIT}`;
+  }
+
+  /** Municipalities with the most alta fires in the period, then the most fires. */
+  async hot({ period, limit }: HotQuery): Promise<HotMunicipality[]> {
+    return this.sql<HotMunicipality[]>`
+      select
+        json_build_object('id', mu.id, 'name', mu.name, 'uf', mu.uf, 'bbox',
+          case when mu.min_lon is null then null else json_build_array(mu.min_lon, mu.min_lat, mu.max_lon, mu.max_lat) end
+        ) as municipality,
+        count(*) filter (where ranked.priority = 'alta')::int as alta,
+        count(*)::int as total,
+        case when bool_or(ranked.priority = 'alta') then 'alta' when bool_or(ranked.priority = 'media') then 'media' else 'baixa' end
+          as "maxPriority"
+      from ${this.ranked(PERIOD_HOURS[period])}
+      join public.municipalities mu on mu.id = ranked.municipality_id
+      group by mu.id
+      order by alta desc, total desc, mu.id
+      limit ${limit}`;
   }
 }

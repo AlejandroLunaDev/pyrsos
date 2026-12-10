@@ -33,7 +33,8 @@ export interface RefreshTokenRow {
   revokedAt: Date | null;
 }
 
-export type RevokedReason = 'logout' | 'logout_all' | 'reuse_detected' | 'switched';
+export type RevokedReason =
+  'logout' | 'logout_all' | 'reuse_detected' | 'switched';
 
 /** Users, their sessions and the sessions' refresh tokens (the API owns them; Supabase only proves identities). */
 @Injectable()
@@ -41,7 +42,11 @@ export class AuthRepository {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
   async createGuest(): Promise<string> {
-    const row = one(await this.sql<{ id: string }[]>`insert into public.users default values returning id`);
+    const row = one(
+      await this.sql<
+        { id: string }[]
+      >`insert into public.users default values returning id`,
+    );
     return row.id;
   }
 
@@ -84,7 +89,8 @@ export class AuthRepository {
   /** Every table holding the person's data cascades from users. Only while still a guest: a parallel sign-in may have
    * just promoted it into a real account. */
   async deleteGuest(id: string): Promise<void> {
-    await this.sql`delete from public.users where id = ${id} and google_sub is null`;
+    await this
+      .sql`delete from public.users where id = ${id} and google_sub is null`;
   }
 
   /** Ended sessions are never read again; this keeps them from piling up per user. */
@@ -117,23 +123,37 @@ export class AuthRepository {
 
   /** On refresh: the session and its user were seen (a guest unseen for 30 days is deleted). */
   async touch(session: SessionRow, now: Date): Promise<void> {
-    await this.sql`update public.sessions set last_seen_at = ${now} where id = ${session.id}`;
-    await this.sql`update public.users set last_seen_at = ${now} where id = ${session.userId}`;
+    await this
+      .sql`update public.sessions set last_seen_at = ${now} where id = ${session.id}`;
+    await this
+      .sql`update public.users set last_seen_at = ${now} where id = ${session.userId}`;
   }
 
-  async revokeSession(id: string, reason: RevokedReason, now: Date): Promise<void> {
+  async revokeSession(
+    id: string,
+    reason: RevokedReason,
+    now: Date,
+  ): Promise<void> {
     await this.sql`
       update public.sessions set revoked_at = ${now}, revoked_reason = ${reason}
       where id = ${id} and revoked_at is null`;
   }
 
-  async revokeUserSessions(userId: string, reason: RevokedReason, now: Date): Promise<void> {
+  async revokeUserSessions(
+    userId: string,
+    reason: RevokedReason,
+    now: Date,
+  ): Promise<void> {
     await this.sql`
       update public.sessions set revoked_at = ${now}, revoked_reason = ${reason}
       where user_id = ${userId} and revoked_at is null`;
   }
 
-  async createRefreshToken(sessionId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+  async createRefreshToken(
+    sessionId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
     await this.sql`
       insert into public.session_refresh_tokens (session_id, token_hash, expires_at)
       values (${sessionId}, ${tokenHash}, ${expiresAt})`;

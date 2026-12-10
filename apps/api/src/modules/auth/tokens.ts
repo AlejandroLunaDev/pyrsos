@@ -9,7 +9,11 @@ export interface AccessClaims {
   sid: string;
 }
 
-export function signAccessToken(claims: AccessClaims, secret: string, ttlSeconds: number): Promise<string> {
+export function signAccessToken(
+  claims: AccessClaims,
+  secret: string,
+  ttlSeconds: number,
+): Promise<string> {
   return new SignJWT({ sid: claims.sid })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.sub)
@@ -20,7 +24,10 @@ export function signAccessToken(claims: AccessClaims, secret: string, ttlSeconds
 }
 
 /** Null for any token this API did not sign, or that expired. */
-export async function verifyAccessToken(token: string, secret: string): Promise<AccessClaims | null> {
+export async function verifyAccessToken(
+  token: string,
+  secret: string,
+): Promise<AccessClaims | null> {
   try {
     const { payload } = await jwtVerify(
       token,
@@ -28,7 +35,8 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
       // A few seconds of drift between instances must not reject a fresh token.
       { algorithms: ['HS256'], issuer: ISSUER, clockTolerance: 5 },
     );
-    if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string') return null;
+    if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string')
+      return null;
     return { sub: payload.sub, sid: payload.sid };
   } catch {
     return null;
@@ -38,7 +46,8 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
 /** 256 random bits; only its hash is stored. */
 export const newRefreshToken = () => randomBytes(32).toString('base64url');
 
-export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
 
 /** Constant-time comparison; hashing first hides the secret's length too. */
 export function sameSecret(presented: unknown, expected: string): boolean {

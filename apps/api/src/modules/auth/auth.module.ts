@@ -9,7 +9,13 @@ import { SupabaseIdentity } from './supabase-identity.js';
 /** The API owns users and sessions; Supabase Auth only proves the Google identity at sign-in. */
 @Module({
   controllers: [AuthController],
-  providers: [AuthGuard, AuthRepository, AuthService, SessionsService, SupabaseIdentity],
+  providers: [
+    AuthGuard,
+    AuthRepository,
+    AuthService,
+    SessionsService,
+    SupabaseIdentity,
+  ],
   exports: [AuthGuard],
 })
 export class AuthModule {}

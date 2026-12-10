@@ -14,12 +14,14 @@ export function Avatar({ person, size = 40 }: { person: Person; size?: number })
   return <Llama id={person.avatar ?? "llama-1"} size={size} />;
 }
 
-/** shortcut: one llama head tinted eight ways until the designer's /brand/avatars/llama-N.png exist; then swap the src. */
+// The designer's palette: the circle's color lives in CSS, the renders have transparent backgrounds.
+const BACKGROUND = ["#e7efe3", "#f3e6d6", "#e3ecf4", "#f6e7c8", "#efe6f0", "#e7efe3", "#f3e6d6", "#e3ecf4"];
+
 export function Llama({ id, size = 40 }: { id: AvatarId; size?: number }) {
-  const n = Number(id.split("-")[1]) - 1;
+  const n = Number(id.split("-")[1]);
   return (
-    <span className="block shrink-0 overflow-hidden rounded-full bg-sand" style={{ width: size, height: size }}>
-      <Image src="/brand/faisca-cabeca.png" alt="" width={size} height={size} className="size-full object-cover object-[50%_25%]" style={{ filter: `hue-rotate(${n * 45}deg)` }} />
+    <span className="block shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size, background: BACKGROUND[n - 1] }}>
+      <Image src={`/brand/avatars/${id}.png`} alt="" width={size} height={size} className="size-full object-cover" />
     </span>
   );
 }

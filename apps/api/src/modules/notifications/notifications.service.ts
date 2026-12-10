@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 import { type NotificationEvent, render } from './notifications.catalog.js';
 import { NotificationsGateway } from './notifications.gateway.js';
+import { PushSender } from './notifications.push.js';
 
 const COLUMNS = (sql: Sql) => sql`
   id, kind, title, body, data, to_json(created_at) #>> '{}' as "createdAt", to_json(read_at) #>> '{}' as "readAt"`;
@@ -15,6 +16,7 @@ export class NotificationsService {
   constructor(
     @Inject(SQL) private readonly sql: Sql,
     private readonly gateway: NotificationsGateway,
+    private readonly push: PushSender,
   ) {}
 
   /** Never throws and never delays the caller's answer: a notification lost is better than a dispatch failed. */
@@ -28,7 +30,10 @@ export class NotificationsService {
       returning user_id as "userId", ${COLUMNS(this.sql)}`
       .then((rows) => {
         for (const { userId, ...notification } of rows as unknown as (Notification & { userId: string })[])
+        {
           this.gateway.push(userId, { type: 'notification', notification });
+          void this.push.send(userId, notification);
+        }
       })
       .catch((error: Error) => this.logger.error(`notify ${n.kind} failed: ${error.message}`));
   }

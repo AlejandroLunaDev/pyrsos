@@ -539,3 +539,10 @@ export type NotificationsPage = { items: Notification[]; unread: number };
 export type RealtimeTicket = { ticket: string; expiresIn: number };
 
 export type RealtimeEvent = { type: "ready" } | { type: "notification"; notification: Notification };
+
+/**
+ * Web Push. GET /push/public-key (public) → { publicKey } (null while push is off). POST /me/push-subscriptions
+ * PushSubscriptionBody → 204 (upsert by endpoint); DELETE /me/push-subscriptions { endpoint } → 204. Each push payload
+ * is a Notification as JSON.
+ */
+export type PushSubscriptionBody = { endpoint: string; keys: { p256dh: string; auth: string } };

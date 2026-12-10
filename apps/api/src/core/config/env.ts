@@ -25,6 +25,10 @@ const schema = z.object({
     .string()
     .default('anthropic/claude-haiku-5.5')
     .transform((s) => s.split(',').map((m) => m.trim()).filter(Boolean)),
+  /** Web Push (notifications with the app closed). Without the three, push stays off and the socket still works. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 /** Read once at boot: a missing or malformed value stops the API before it serves anything. */

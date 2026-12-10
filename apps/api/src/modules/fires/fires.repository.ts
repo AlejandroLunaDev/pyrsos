@@ -47,8 +47,13 @@ export class FiresRepository {
     municipality?: number,
     near?: { lat: number; lon: number },
     spotOf?: string,
+    window?: { from: Date; to: Date },
   ) {
     const sql = this.sql;
+    // A fixed window (a month's report) instead of "the last N hours".
+    const since = window
+      ? sql`f.detected_at >= ${window.from} and f.detected_at < ${window.to}`
+      : sql`f.detected_at >= now() - make_interval(hours => ${hours})`;
     const only = municipality
       ? sql`and f.municipality_id = ${municipality}`
       : sql``;
@@ -89,7 +94,7 @@ export class FiresRepository {
           ${latest('precipitation', sql`f.precipitation is not null`)} as precipitation,
           max(f.frp) as frp, max(f.frp_percentile) as frp_pct
         from public.fires f
-        where f.detected_at >= now() - make_interval(hours => ${hours}) ${only} ${spot}
+        where ${since} ${only} ${spot}
         group by f.municipality_id, round(f.lat::numeric, 3), round(f.lon::numeric, 3)
       ),
       factored as (
@@ -202,6 +207,34 @@ export class FiresRepository {
       select id, lat, lon, priority, detections from ${this.ranked(PERIOD_HOURS[period], municipality)}
       order by score desc, last_seen desc, id
       limit ${MAP_LIMIT}`;
+  }
+
+  /**
+   * A month of one municipality, for its report: fires grouped over the whole month, so a spot burning several days is
+   * one fire, dated by the day it was first seen. Priorities are today's rule over that month's data.
+   */
+  async month(municipality: number, from: Date, to: Date) {
+    const sql = this.sql;
+    const ranked = () =>
+      this.ranked(0, municipality, undefined, undefined, { from, to });
+    const [byDay, byBiome, [totals]] = await Promise.all([
+      sql<{ date: string; fires: number; alta: number; detections: number }[]>`
+        select to_char(first_seen at time zone timezone, 'YYYY-MM-DD') as date, count(*)::int as fires,
+          count(*) filter (where priority = 'alta')::int as alta, sum(detections)::int as detections
+        from ${ranked()} group by 1 order by 1`,
+      sql<{ biome: string; fires: number }[]>`
+        select coalesce(biome, 'Sem dado') as biome, count(*)::int as fires
+        from ${ranked()} group by 1 order by 2 desc, 1`,
+      sql<
+        (Record<FirePriority, number> & { fires: number; detections: number })[]
+      >`
+        select count(*)::int as fires, coalesce(sum(detections), 0)::int as detections,
+          count(*) filter (where priority = 'alta')::int as alta,
+          count(*) filter (where priority = 'media')::int as media,
+          count(*) filter (where priority = 'baixa')::int as baixa
+        from ${ranked()}`,
+    ]);
+    return { byDay, byBiome, totals: totals! };
   }
 
   /** Municipalities with the most alta fires in the period, then the most fires. */

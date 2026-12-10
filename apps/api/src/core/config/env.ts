@@ -20,6 +20,11 @@ const schema = z.object({
   /** Signs the API's own access tokens (HS256). */
   JWT_SECRET: z.string().min(32),
   OPENROUTER_API_KEY: z.string().optional(),
+  /** First model answers, the rest are fallbacks in the same request (as the web's chat). */
+  OPENROUTER_MODELS: z
+    .string()
+    .default('anthropic/claude-haiku-5.5')
+    .transform((s) => s.split(',').map((m) => m.trim()).filter(Boolean)),
 });
 
 /** Read once at boot: a missing or malformed value stops the API before it serves anything. */

@@ -399,6 +399,37 @@ export type Alert = {
   message: string;
 };
 
+/**
+ * GET /teams/:id/reports/:month ("2026-12"; any member): the team municipality's month. Numbers come from SQL; only
+ * `analysis` is written by a model, over these numbers, and must be shown as AI-written. The month is cut at the
+ * municipality's local midnight. Fires are grouped over the whole month and dated by the day first seen; priority is
+ * today's rule over that month's data. 404 report_not_found for a malformed month or one in the future.
+ */
+export type MonthlyReport = {
+  teamId: string;
+  municipality: Municipality;
+  month: string;
+  /** Local dates ("2026-12-08") of the first and last day with fires; null when there were none. */
+  coverage: { from: string | null; to: string | null };
+  kpis: {
+    fires: number;
+    alta: number;
+    detections: number;
+    /** The team's dispatches created this month. */
+    dispatches: number;
+    /** Of those, closed as concluido. */
+    attended: number;
+  };
+  byDay: { date: string; fires: number; alta: number; detections: number }[];
+  byPriority: Record<FirePriority, number>;
+  /** Most fires first; "Sem dado" when INPE had no biome. */
+  byBiome: { biome: string; fires: number }[];
+  dispatches: Pick<Dispatch, "id" | "fireId" | "status" | "createdAt" | "closedAt">[];
+  rule: PriorityRule;
+  /** Null when the model could not be reached: show "análise indisponível". */
+  analysis: { text: string; model: string; generatedAt: string } | null;
+};
+
 /** The `error.code` of a teams or dispatches error. */
 export type TeamsErrorCode =
   | "team_not_found"
@@ -414,4 +445,5 @@ export type TeamsErrorCode =
   | "no_open_dispatch"
   | "base_not_found"
   | "base_limit"
-  | "alert_not_found";
+  | "alert_not_found"
+  | "report_not_found";

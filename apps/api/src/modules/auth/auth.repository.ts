@@ -6,6 +6,8 @@ export interface GoogleIdentity {
   googleSub: string;
   email: string | null;
   name: string | null;
+  /** Google's photo URL. */
+  picture: string | null;
 }
 
 export interface UserRow {
@@ -68,19 +70,20 @@ export class AuthRepository {
   async promote(userId: string, identity: GoogleIdentity): Promise<boolean> {
     const rows = await this.sql`
       update public.users set google_sub = ${identity.googleSub}, email = ${identity.email},
-        name = ${identity.name}
+        name = case when name_edited then name else ${identity.name} end, picture_url = ${identity.picture}
       where id = ${userId} and google_sub is null returning id`;
     return rows.length > 0;
   }
 
-  /** The user of this Google identity, created on its first sign-in; its name follows Google's. */
+  /** The user of this Google identity, created on its first sign-in; its name follows Google's until they edit it. */
   async saveGoogleUser(identity: GoogleIdentity): Promise<string> {
     const row = one(
       await this.sql<{ id: string }[]>`
-      insert into public.users (google_sub, email, name)
-      values (${identity.googleSub}, ${identity.email}, ${identity.name})
+      insert into public.users (google_sub, email, name, picture_url)
+      values (${identity.googleSub}, ${identity.email}, ${identity.name}, ${identity.picture})
       on conflict (google_sub) do update
-        set email = excluded.email, name = excluded.name
+        set email = excluded.email, picture_url = excluded.picture_url,
+          name = case when users.name_edited then users.name else excluded.name end
       returning id`,
     );
     return row.id;

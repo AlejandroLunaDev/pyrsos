@@ -37,6 +37,8 @@ describe('SupabaseIdentity', () => {
       googleSub: 'g-1',
       email: 'a@b.c',
       name: 'Ana',
+      // Not https: never shown as an image.
+      picture: null,
     });
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'https://p.supabase.co/auth/v1/user',
@@ -44,6 +46,27 @@ describe('SupabaseIdentity', () => {
     expect(fetchMock.mock.calls[0]![1].headers).toEqual({
       apikey: 'publishable',
       authorization: 'Bearer tok',
+    });
+  });
+
+  it('keeps an https Google photo, avatar_url first', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        identities: [
+          {
+            provider: 'google',
+            identity_data: {
+              sub: 'g-1',
+              avatar_url: 'https://lh3.example/a.jpg',
+              picture: 'https://lh3.example/b.jpg',
+            },
+          },
+        ],
+      }),
+    );
+
+    await expect(identity.verify('tok')).resolves.toMatchObject({
+      picture: 'https://lh3.example/a.jpg',
     });
   });
 

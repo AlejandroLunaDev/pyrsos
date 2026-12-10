@@ -69,3 +69,7 @@ export const hotQuery = z.object({
   limit: z.coerce.number().int().min(1).max(20).default(8),
 });
 export type HotQuery = z.infer<typeof hotQuery>;
+
+/** GET /fires/:id: optional distance from where the brigade is. */
+export const fireQuery = z.object({ near: near.optional() });
+export type FireQuery = z.infer<typeof fireQuery>;

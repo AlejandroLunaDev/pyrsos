@@ -173,6 +173,12 @@ export type FiresPage = Page<Fire> & {
   updatedAt: string | null;
 };
 
+/**
+ * GET /fires/:id?near=lat,lon: one fire by the id of any of its detections (a dispatch's fireId too), grouped over the
+ * last 7 days, with the rule that scored it ("Por que é alta?"). 404 fire_not_found.
+ */
+export type FireDetail = Fire & { rule: PriorityRule };
+
 /** GET /fires/map?municipality=&period=: every fire of the period for the map and its heatmap, at most 2,000. */
 export type FirePoint = Pick<Fire, "id" | "lat" | "lon" | "priority" | "detections">;
 
@@ -186,7 +192,7 @@ export type HotMunicipality = {
 };
 
 /** The `error.code` of a fires error. */
-export type FiresErrorCode = "municipality_not_found";
+export type FiresErrorCode = "municipality_not_found" | "fire_not_found";
 
 // Teams (brigades): every route needs a session, and every check is per team.
 
@@ -263,6 +269,9 @@ export type Dispatch = {
   updatedAt: string;
   closedAt: string | null;
 };
+
+/** GET /me/dispatches?state=open|closed&page=: the ones I was sent to, across all my teams, newest first. */
+export type MyDispatchesPage = Page<Dispatch>;
 
 /** PATCH /dispatches/:id/status. Assignees move it forward; coordinators can also close it. */
 export type UpdateDispatchStatusRequest = { status: DispatchStatus };

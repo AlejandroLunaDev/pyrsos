@@ -96,7 +96,7 @@ export async function MapPage({ municipality, team, query, basePath, members }: 
           label="Resumo dos focos"
           className="bottom-14"
           above={
-            <Link href="/chat" aria-label="Falar com a Faísca" className="flex cursor-pointer items-end gap-1.5">
+            <Link href={team ? `/chat?equipe=${team.id}` : "/chat"} aria-label="Falar com a Faísca" className="flex cursor-pointer items-end gap-1.5">
               <Mascot priority={priority} size={52} />
               <span className="max-w-[160px] rounded-[14px_14px_14px_4px] bg-surface px-2.5 py-1.5 text-xs font-bold leading-snug text-ink shadow-[0_3px_10px_rgba(38,34,28,.14)]">
                 {speech(page.summary)}

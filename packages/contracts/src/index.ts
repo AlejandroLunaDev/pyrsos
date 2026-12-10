@@ -308,7 +308,8 @@ export type DispatchStatus = "enviado" | "a_caminho" | "no_local" | "concluido" 
 
 /**
  * GET /teams/:id/dispatches?state=open|closed&page= (coordinators see the team's, brigadistas their own),
- * GET /dispatches/:id, POST /teams/:id/dispatches { fireId, assignees: userId[] } (coordinators).
+ * GET /dispatches/:id, POST /teams/:id/dispatches { fireId, assignees: userId[] } or { lat, lon, assignees } for a
+ * place that is not a fire (coordinators).
  */
 export type Dispatch = {
   id: string;
@@ -433,13 +434,17 @@ export type MonthlyReport = {
 // Assistant: the llama brigadista. Every number it says comes from a SQL tool; it never dispatches on its own.
 
 /**
- * The assistant suggests sending people to a fire: the web shows it as a card "Confirmar / Agora não". Confirmar is
- * POST /teams/:teamId/dispatches { fireId, assignees: assignees.map(a => a.userId) }; nothing happens until then.
+ * The assistant suggests sending people to a fire or a place: the web shows it as a card "Confirmar / Agora não".
+ * Confirmar is POST /teams/:teamId/dispatches with { fireId: fire.id, assignees } when there is a fire, otherwise
+ * { lat: target.lat, lon: target.lon, assignees } (assignees = assignees.map(a => a.userId)). Nothing happens until then.
  */
 export type DispatchProposal = {
   kind: "dispatch";
   teamId: string;
-  fire: Pick<Fire, "id" | "lat" | "lon" | "priority" | "score" | "municipality" | "lastSeenLocal">;
+  teamName: string;
+  /** Null when the destination is a place (a municipality's center or coordinates), not a fire. */
+  fire: Pick<Fire, "id" | "lat" | "lon" | "priority" | "score" | "municipality" | "lastSeenLocal"> | null;
+  target: { lat: number; lon: number; label: string };
   assignees: { userId: string; name: string | null }[];
   /** The assistant's one-line reason, pt-BR. */
   reason: string;
@@ -501,3 +506,36 @@ export type TeamsErrorCode =
   | "conversation_not_found"
   | "memory_not_found"
   | "assistant_unavailable";
+
+// Notifications: every module writes them through one service; the wording lives in the API's catalog.
+
+export type NotificationKind =
+  | "dispatch_created"
+  | "dispatch_status"
+  | "dispatch_destination"
+  | "dispatch_message"
+  | "alert_created"
+  | "member_joined";
+
+/** data holds the ids to open: dispatchId, alertId or teamId. */
+export type Notification = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  data: { dispatchId?: string; alertId?: string; teamId?: string; status?: DispatchStatus };
+  createdAt: string;
+  readAt: string | null;
+};
+
+/** GET /me/notifications: the latest 50 and how many are unread. POST /me/notifications/read { ids? } (204): all without ids. */
+export type NotificationsPage = { items: Notification[]; unread: number };
+
+/**
+ * POST /me/realtime-ticket → RealtimeTicket, from the web's server (it has the session). The browser then opens
+ * new WebSocket(`${API_WS_URL}/realtime?ticket=${ticket}`) within 60 s; a ticket works once. The socket only receives
+ * RealtimeEvent JSON messages; on close (4401 = bad ticket), ask for a new ticket and reconnect with a backoff.
+ */
+export type RealtimeTicket = { ticket: string; expiresIn: number };
+
+export type RealtimeEvent = { type: "ready" } | { type: "notification"; notification: Notification };

@@ -34,16 +34,17 @@ const lat = z.number().min(-90).max(90);
 const lon = z.number().min(-180).max(180);
 const fireId = z.string().trim().min(1).max(64);
 
-export const createDispatch = z
-  .object({
-    fireId,
-    assignees: z
-      .array(z.uuid())
-      .min(1)
-      .max(20)
-      .transform((ids) => [...new Set(ids)]),
-  })
-  .strict();
+const assignees = z
+  .array(z.uuid())
+  .min(1)
+  .max(20)
+  .transform((ids) => [...new Set(ids)]);
+
+/** To a fire, or to a place that is not one (lat, lon). */
+export const createDispatch = z.union([
+  z.object({ fireId, assignees }).strict(),
+  z.object({ lat, lon, assignees }).strict(),
+]);
 export type CreateDispatch = z.infer<typeof createDispatch>;
 
 export const updateStatus = z.object({ status: z.enum(STATUSES) }).strict();

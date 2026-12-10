@@ -46,6 +46,47 @@ export class DispatchesRepository {
     return fire;
   }
 
+  /** Who hears about a dispatch: its assignees and its team's coordinators; the municipality for the text. */
+  async audience(
+    dispatchId: string,
+  ): Promise<{ assignees: string[]; coordinators: string[]; municipality: string | null }> {
+    return one(
+      await this.sql<{ assignees: string[]; coordinators: string[]; municipality: string | null }[]>`
+        select
+          array(select user_id from public.dispatch_assignees where dispatch_id = d.id) as assignees,
+          array(select user_id from public.team_members where team_id = d.team_id and role = 'coordenador') as coordinators,
+          case when m.id is null then null else m.name || ' (' || m.uf || ')' end as municipality
+        from public.dispatches d left join public.municipalities m on m.id = d.municipality_id
+        where d.id = ${dispatchId}`,
+    );
+  }
+
+  async userName(userId: string): Promise<string | null> {
+    const [row] = await this.sql<{ name: string | null }[]>`select name from public.users where id = ${userId}`;
+    return row?.name ?? null;
+  }
+
+  /**
+   * The teams' brigadistas and whether they are free: an open dispatch they are on (status, municipality) and how
+   * long ago their position was last seen.
+   */
+  availability(teamIds: string[]): Promise<
+    { teamId: string; team: string; userId: string; name: string | null; busy: { dispatchId: string; status: string; municipality: string | null } | null; locationMinutesAgo: number | null }[]
+  > {
+    return this.sql`
+      select * from (
+      select t.id as "teamId", t.name as team, u.id as "userId", u.name,
+        (select json_build_object('dispatchId', d.id, 'status', d.status, 'municipality', mu.name)
+         from public.dispatch_assignees a join public.dispatches d on d.id = a.dispatch_id
+         left join public.municipalities mu on mu.id = d.municipality_id
+         where a.user_id = u.id and d.closed_at is null order by d.created_at desc limit 1) as busy,
+        (select round(extract(epoch from now() - l.updated_at) / 60)::int from public.member_locations l
+         where l.user_id = u.id) as "locationMinutesAgo"
+      from public.team_members tm join public.teams t on t.id = tm.team_id join public.users u on u.id = tm.user_id
+      where tm.team_id = any(${teamIds}::uuid[]) and tm.role = 'brigadista'
+      ) a order by team, busy is not null, name nulls last` as never;
+  }
+
   /** How many of these people are brigadistas of the team. */
   async countBrigadistas(teamId: string, userIds: string[]): Promise<number> {
     const [row] = await this.sql<{ n: number }[]>`
@@ -56,7 +97,7 @@ export class DispatchesRepository {
 
   async create(
     teamId: string,
-    fire: { id: string; lat: number; lon: number; municipality_id: number },
+    fire: { id: string | null; lat: number; lon: number; municipality_id: number | null },
     assignees: string[],
     by: string,
   ): Promise<string> {

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { hashToken, newRefreshToken } from '../auth/tokens.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { UserId } from '../auth/user-id.decorator.js';
 import { TeamAccess } from './teams.access.js';
 import {
@@ -43,6 +44,7 @@ export class TeamsController {
     private readonly teams: TeamsRepository,
     private readonly access: TeamAccess,
     private readonly municipalities: MunicipalitiesRepository,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** My teams. Pending email invitations for my Google email are claimed first, so a new member sees the team. */
@@ -194,6 +196,16 @@ export class TeamsController {
     const teamId = await this.teams.acceptLink(hashToken(body.token), userId);
     const team = teamId && (await this.teams.find(teamId, userId));
     if (!team) throw inviteInvalid();
+    const members = await this.teams.members(team.id, false);
+    this.notifications.notify(
+      members.filter((m) => m.roles.includes('coordenador') && m.userId !== userId).map((m) => m.userId),
+      {
+        kind: 'member_joined',
+        teamId: team.id,
+        teamName: team.name,
+        name: members.find((m) => m.userId === userId)?.name ?? null,
+      },
+    );
     return team;
   }
 

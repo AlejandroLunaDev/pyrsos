@@ -1,39 +1,53 @@
-# Pyrsos
+<div align="center">
 
-Fire alerts for municipal fire brigades in Brazil. Pyrsos turns INPE's raw heat-spot files into one screen: the fires
-in my municipality right now, which ones are the most dangerous and why, an alert the team can read on WhatsApp, and
-the month's report for the city hall.
+<img src="apps/web/public/brand/logo-app.svg" width="96" alt="Fogo à Vista logo">
 
-Built for Hack Brasil 2026, challenge "Fogo à Vista".
+# Pyrsos · Fogo à Vista
 
-| | |
-|---|---|
-| Web (installable PWA, mobile) | https://pyrsos-pi.vercel.app |
-| API | https://pyrsos-api.onrender.com/health |
-| Data | INPE daily heat spots (refreshed every 10 minutes), IBGE municipalities and outlines, Open-Meteo weather |
+**Fire alerts for municipal fire brigades in Brazil.**<br>
+INPE's raw heat spots become one screen: the fires in my municipality now, which ones matter most and why, an alert
+the team reads on WhatsApp, and Faísca, a brigadista llama who answers from the data and prepares the dispatch.
+
+[![Live app](https://img.shields.io/badge/app-pyrsos--pi.vercel.app-3e5c3a?style=for-the-badge)](https://pyrsos-pi.vercel.app)
+[![API](https://img.shields.io/badge/API-health-b5651d?style=for-the-badge)](https://pyrsos-api.onrender.com/health)
+[![Hack Brasil 2026](https://img.shields.io/badge/Hack%20Brasil%202026-Fogo%20%C3%A0%20Vista-d63a2a?style=for-the-badge)](#what-it-does)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/05-mapa.png" width="200" alt="Team map with the municipality's fires"><br><sub><b>Map</b> · fires and heat by priority</sub></td>
+    <td align="center"><img src="docs/screenshots/06-foco.png" width="200" alt="A fire's detail with the priority explained"><br><sub><b>Por que é alta?</b> · the score, factor by factor</sub></td>
+    <td align="center"><img src="docs/screenshots/08-aviso.png" width="200" alt="Public alert page"><br><sub><b>Aviso</b> · a link and a WhatsApp text</sub></td>
+    <td align="center"><img src="docs/screenshots/09-faisca.png" width="200" alt="Chat with Faísca"><br><sub><b>Faísca</b> · answers only from the data</sub></td>
+  </tr>
+</table>
+
+</div>
 
 ## What it does
 
 | Challenge item | In Pyrsos |
 |---|---|
-| 1. Real INPE ingestion | The API itself downloads INPE's daily CSVs (today and the 2 days before) every 10 minutes and when it starts, cleans them and upserts by INPE id |
-| 2. View by municipality | Accent- and typo-tolerant search ("pecone" finds Poconé); fires on a Mapbox map and in a list, with local date and time, biome, days without rain, fire risk and FRP |
-| 3. Explained priority | Every fire is alta, média or baixa from a weighted score; the screen shows the rule and each fire's breakdown ("Por que é alta?") |
-| 4. Team alert | One tap freezes the municipality's alta fires into a public page (`/aviso/[id]`) and a ready-to-send WhatsApp text, with the distance from the brigade's base |
+| 1. Real INPE ingestion | The API downloads INPE's daily CSVs (today and the 2 days before) every 10 minutes and when it starts, cleans them and upserts by INPE id |
+| 2. View by municipality | Accent- and typo-tolerant search ("pecone" finds Poconé); fires on a Mapbox map and in a list, with local time, biome, days without rain, fire risk and FRP |
+| 3. Explained priority | Every fire is alta, média or baixa from a weighted score; the screen shows the rule and each fire's breakdown |
+| 4. Team alert | One tap freezes the municipality's alta fires into a public page (`/aviso/[id]`) and a ready-to-send WhatsApp text, with distances from the brigade's base |
 | 5. Live demo + README | The links above, and this file |
+| Optional: AI assistant | Faísca answers with SQL tools over the real data, remembers the person, and proposes dispatches the coordinator confirms |
 | Optional: monthly report | By day, priority and biome, the team's dispatches, and a short analysis written by a model over those totals only |
 
-Beyond the brief: teams with coordinator and brigadista roles, invitations by link or e-mail, dispatches with a status
-flow and a message trail, live location of the team during a dispatch, brigade bases, current weather, a profile with
-onboarding, and an idempotent demo seed.
+Beyond the brief: teams with coordinator and brigadista roles, invitations by link or Google e-mail, dispatches with a
+status flow and a message trail, real-time notifications, the team's live location during a dispatch, brigade bases,
+current weather, a profile with onboarding, and an installable mobile PWA.
 
 ## How a fire is prioritized
 
+<img src="apps/web/public/brand/flame-alta.png" width="28" alt=""> <img src="apps/web/public/brand/flame-media.png" width="28" alt=""> <img src="apps/web/public/brand/flame-baixa.png" width="28" alt="">
+
 INPE's files are noisy, so three cleanups come first:
 
-- **Repeated detections are one fire.** GOES-19 reports the same pixel every 10 minutes (79% of its rows repeat). Detections
-  of the same point (to ~100 m) in the same municipality are grouped; the fire keeps its first and last time seen and
-  how many times it was detected.
+- **Repeated detections are one fire.** GOES-19 reports the same pixel every 10 minutes (79% of its rows repeat).
+  Detections of the same point (to ~100 m) in the same municipality are grouped; the fire keeps its first and last time
+  seen and how many times it was detected.
 - **Missing values stay missing.** `-999` and blanks become "sem dado", never zero.
 - **Same-day risk is filled from the municipality.** INPE fills `risco_fogo` and `numero_dias_sem_chuva` only the next
   day. A fire without them takes its municipality's latest complete data from the last 7 days, and the screen says so
@@ -52,46 +66,74 @@ A factor without data leaves the score together with its weight; the remaining w
 média ≥ 0.40**, otherwise baixa. The API sends the rule and each fire's factors with every answer, so the screen explains
 the same numbers the ranking used.
 
-## Screens (web)
+## Faísca, the brigadista llama
 
-Mobile only: on a wide screen the app stays a phone-width column. To install it, open the web link on the phone, then
-Chrome's menu → "Instalar app" (Android) or Safari's share button → "Adicionar à Tela de Início" (iOS).
+<table>
+  <tr>
+    <td width="55%" valign="top">
 
-| Route | What the person does there |
-|---|---|
-| `/` | Entry (Google or guest); signed in, it opens the open dispatch, the team map, or the home municipality |
-| `/bem-vindo/...` | Onboarding in 4 steps: coordinator (create the team, invite brigadistas) or brigadista (join by invite) |
-| `/municipios`, `/municipios/[id]` | Search a municipality; its map with the fires, the list by priority, and a fire's detail with the rule |
-| `/equipes/[id]` | The team's map: Despachar, Avisar equipe, weather now, where the members are |
-| `/equipes/[id]/despachos` | My dispatches with the next step, and the team's for coordinators; one dispatch with its trail |
-| `/equipes/[id]/equipe` | Members and roles, invitations by link or e-mail; a member's sheet for coordinators |
-| `/equipes/[id]/avisos` | New alert to WhatsApp, and the last 20 to resend |
-| `/aviso/[id]` | The public alert page, no sign-in |
-| `/convite/[token]` | Join a team from an invite link |
-| `/me` | Profile: name, avatar, phone, home municipality, bases, teams, sessions, delete account |
+Faísca is an assistant built for the brigade, not a general chatbot.
+
+- **Every number comes from a tool.** It calls SQL-backed tools for fires and their factors, a fire's detail, the
+  hottest municipalities, current weather, my dispatches, the team's members and **who is free right now**. Without
+  data, it says it has none.
+- **It never dispatches alone.** "Manda a Ana pro foco mais urgente" becomes a card with the fire or place, the
+  brigadistas and a reason. The coordinator confirms with one tap, and the brigadistas get a live notification.
+- **It remembers the person, in four layers:** the profile (from SQL), the conversation (recent messages plus a running
+  summary), one episode per conversation, and lasting facts. Episodes and facts are embedded (NVIDIA Nemotron,
+  `halfvec(1024)`) and recalled by meaning, words and recency. A new fact that contradicts an old one updates it
+  instead of adding a twin.
+- **The person controls it.** "O que a Faísca lembra de você" lists every fact and episode, and each one can be
+  deleted.
+
+</td>
+    <td align="center" valign="top"><img src="docs/screenshots/10-memoria.png" width="220" alt="What Faísca remembers"></td>
+  </tr>
+</table>
+
+## Real time
+
+Every module reports its events through one notifications service. A single catalog holds their pt-BR text: dispatch
+created, status changed, destination changed, new message, team alert, member joined. Each notification is stored for
+the in-app list and pushed live over a WebSocket.
+
+The browser still holds no token. The web's server asks the API for a one-time ticket (60 s), and the browser opens
+`wss://…/realtime?ticket=…` with it. The socket only receives, and only the owner's notifications.
+
+## From sign-in to the first team
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-entrar.png" width="180" alt="Sign-in"><br><sub>Google or guest</sub></td>
+    <td align="center"><img src="docs/screenshots/02-onboarding.png" width="180" alt="Choose a role"><br><sub>Coordinator or brigadista</sub></td>
+    <td align="center"><img src="docs/screenshots/03-equipe.png" width="180" alt="Create the team"><br><sub>Municipalities burning today</sub></td>
+    <td align="center"><img src="docs/screenshots/04-perfil.png" width="180" alt="Profile and avatar"><br><sub>Name and llama avatar</sub></td>
+  </tr>
+</table>
 
 ## Architecture
 
-```
-Browser ──► Next.js 16 on Vercel (pages, Server Actions; one sealed HttpOnly cookie, no tokens in the browser)
-                │  server-to-server, x-internal-secret
-                ▼
-            NestJS API on Render ──► Supabase Postgres (RLS on, no browser access)
-            │ every 10 min and at start: INPE CSV (scheduler inside the API)
-            └─► IBGE mesh, Open-Meteo, OpenRouter (report analysis)
+```mermaid
+flowchart LR
+  B[Browser · PWA] -- "pages, Server Actions<br>one sealed HttpOnly cookie" --> W[Next.js 16 on Vercel]
+  W -- "x-internal-secret<br>server to server" --> A[NestJS API on Render]
+  B -. "wss /realtime<br>one-time ticket" .-> A
+  A --> D[(Supabase Postgres<br>RLS on · pgvector · pg_trgm)]
+  A -- "every 10 min" --> I[INPE daily CSV]
+  A --> X[IBGE · Open-Meteo · OpenRouter]
 ```
 
 - **Monorepo** (pnpm + Turborepo): `apps/web`, `apps/api`, `packages/contracts` (the API's response types, shared by
   both apps), `supabase/migrations` (the only place the schema changes).
 - **The API is the only door to the database.** Plain SQL through postgres.js, every value a parameter, no ORM. All
-  ranking, filtering and pagination run in Postgres.
+  ranking, filtering, search and pagination run in Postgres.
 - **Sessions are the API's own.** Supabase only proves the Google identity once. The API then issues a 15-minute access
   token and a rotating refresh token, stored only as a hash. Reusing a spent token ends the session. Sessions end after
-  30 idle days and after 90 days in any case. Guests can use everything and become a Google account later.
-- **Validation at every boundary** with zod: query strings, bodies, INPE rows, Open-Meteo and model outputs. Errors have a
-  stable shape, `{ error: { statusCode, code, message } }`.
-- **The model never makes up numbers.** The report's analysis is written only from SQL totals, cleaned to one capped
-  paragraph, and cached per input. The alert text is built from the numbers without a model.
+  30 idle days and after 90 days in any case. Guests can use the app and become a Google account later.
+- **Validation at every boundary** with zod: query strings, bodies, INPE rows, Open-Meteo and every model output. Errors
+  have a stable shape, `{ error: { statusCode, code, message } }`.
+- **The model never makes up numbers.** Faísca reads them from tools; the report's analysis is written only from SQL
+  totals and cached per input; the alert text is built from the numbers without a model.
 
 ## Data model
 
@@ -102,8 +144,10 @@ Browser ──► Next.js 16 on Vercel (pages, Server Actions; one sealed HttpOn
 | `ingestions` | Every file each run loaded: rows, inserted, updated, skipped, errors |
 | `users`, `sessions`, `session_refresh_tokens` | Accounts (Google or guest) and their sessions; profile fields on `users` |
 | `teams`, `team_members`, `team_invites` | Brigades, one municipality each; coordinator and brigadista roles; invitations by hashed link or e-mail, 14 days |
-| `dispatches`, `dispatch_assignees`, `dispatch_messages`, `member_locations` | Sending brigadistas to a fire, its trail, and the last known location while a dispatch is open |
+| `dispatches`, `dispatch_assignees`, `dispatch_messages`, `member_locations` | Sending brigadistas to a fire or a place, its trail, and the last known location while a dispatch is open |
 | `brigade_bases`, `alerts`, `report_analyses` | Bases for distances, frozen team alerts, cached report analyses |
+| `conversations`, `conversation_messages`, `memories` | Faísca's conversations with their running summary, and the person's embedded facts and episodes |
+| `notifications` | What each person should know, read or unread |
 
 ## API
 
@@ -118,7 +162,9 @@ All routes need the web server's `x-internal-secret`. "Public" routes need no se
 | Alerts | `POST /teams/:id/alerts`, `GET /teams/:id/alerts`, `GET /alerts/:id` (public) |
 | Reports | `GET /teams/:id/reports/:yyyy-mm` |
 | Teams | `GET/POST /teams`, `GET/PATCH /teams/:id`, members, invites, `POST /invites/accept` |
-| Dispatches | `GET/POST /teams/:id/dispatches`, `GET /me/dispatches`, `GET /dispatches/:id`, `PATCH .../status`, `PATCH .../destination`, `GET/POST .../messages`, `PUT /me/location`, `GET /teams/:id/locations` |
+| Dispatches | `GET/POST /teams/:id/dispatches` (to a fire or to `lat, lon`), `GET /me/dispatches`, `GET /dispatches/:id`, `PATCH .../status`, `PATCH .../destination`, `GET/POST .../messages`, `PUT /me/location`, `GET /teams/:id/locations` |
+| Faísca | `POST /assistant/messages`, `GET /assistant/conversations`, `GET /assistant/conversations/:id/messages`, `GET /me/memories`, `DELETE /me/memories/:id` |
+| Notifications | `GET /me/notifications`, `POST /me/notifications/read`, `POST /me/realtime-ticket`, WebSocket `/realtime?ticket=` |
 | Account | `POST /auth/guest`, `/auth/session`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `GET /auth/me`, `PATCH /me/profile`, `DELETE /me`, `/me/bases` |
 
 ## Run it locally
@@ -143,20 +189,22 @@ pnpm --filter api seed:demo <userId>
 ```
 
 `pnpm check` runs typecheck, lint, tests and build. The tests cover what could silently break the demo: CSV parsing,
-time zones, dispatch status transitions, profile validation, the alert text and the report's analysis cleanup.
+time zones, dispatch status transitions, profile validation, the alert text, the report's analysis cleanup and the
+memory extractor's handling of untrusted model output.
 
 ## Deploy
 
-- **API**: Render Blueprint from `render.yaml` (free plan, Virginia), with its secrets set in the service.
+- **API**: Render Blueprint from `render.yaml` (Virginia), with its secrets set in the service. The ingestion schedule
+  runs inside it (`@nestjs/schedule`), so it needs an instance that does not sleep.
 - **Web**: Vercel project with root `apps/web`; every push to `main` deploys.
 - **Database**: `pnpm supabase db push`. Supabase Auth needs the web's `/auth/callback` in its Redirect URLs.
-- **Ingestion**: nothing to deploy. The API's own scheduler (`@nestjs/schedule`) runs it every 10 minutes and at start.
-  It needs an instance that does not sleep (a paid Render plan). On the free plan, ingestion pauses after 15 idle minutes
-  and runs again as soon as the API wakes up.
 
 ## Known limits
 
 - History starts on 08/12/2026, when the database was created. The monthly report says which days it covers.
 - December is the rainy season in most of the country, so few fires reach alta outside the North and Northeast.
-- On Render's free plan, open `/health` before a demo: waking up takes about a minute, and the first ingestion runs then.
+- On Render's free plan the API sleeps after 15 idle minutes: open `/health` before a demo. Waking takes about a minute,
+  and the first ingestion runs then.
+- Live sockets and realtime tickets live in the API's memory: one instance. More instances would move them to Postgres.
+- Embeddings use a free model; real users' data would move to a paid one.
 - Contacts in the demo are fictitious. The app holds no real personal data beyond the signed-in accounts.

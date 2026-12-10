@@ -50,13 +50,44 @@ export type RefreshSessionRequest = {
   deadline: number;
 };
 
-/** GET /auth/me: the account. */
+/** The app's fixed llama brigadista avatars; the images live in the web. */
+export type AvatarId = "llama-1" | "llama-2" | "llama-3" | "llama-4" | "llama-5" | "llama-6" | "llama-7" | "llama-8";
+
+/** GET /auth/me: the account and its profile. */
 export type Me = {
   id: string;
   /** A guest has no identity yet. */
   guest: boolean;
   email: string | null;
+  /** Google's name until the person edits it; then theirs, kept across sign-ins. */
   name: string | null;
+  /** The chosen llama; null: show `pictureUrl`, or the default llama when there is none. */
+  avatar: AvatarId | null;
+  /** Google's photo (https), refreshed at every sign-in; null for guests. */
+  pictureUrl: string | null;
+  /** Digits with an optional leading +; seen only by the coordinators of my teams. */
+  phone: string | null;
+  /** Which onboarding path I chose. Not a permission: roles are per team. */
+  intent: TeamRole | null;
+  /** Where my map opens while I have no team. */
+  homeMunicipality: Municipality | null;
+  /** Null: show the onboarding. */
+  onboardedAt: string | null;
+};
+
+/**
+ * PATCH /me/profile (guests too) → Me. Only the fields sent change; null clears avatar, phone, intent and
+ * homeMunicipalityId. `onboarded: true` marks the onboarding done. 404 municipality_not_found for an unknown municipality.
+ * DELETE /me (204): deletes the account and everything that is only mine; 409 last_coordinator while I am the only
+ * coordinator of a team that has other members. The session ends with it: clear the cookie.
+ */
+export type UpdateProfileRequest = {
+  name?: string;
+  avatar?: AvatarId | null;
+  phone?: string | null;
+  intent?: TeamRole | null;
+  homeMunicipalityId?: number | null;
+  onboarded?: true;
 };
 
 /** The `error.code` of an auth error. */
@@ -233,11 +264,15 @@ export type Team = {
   createdAt: string;
 };
 
-/** GET /teams/:id/members. `email` only for coordinators. */
+/** GET /teams/:id/members. `email` and `phone` only for coordinators. */
 export type TeamMember = {
   userId: string;
   name: string | null;
+  avatar: AvatarId | null;
+  pictureUrl: string | null;
+  /** Coordinators only, like `phone`. */
   email: string | null;
+  phone: string | null;
   roles: TeamRole[];
   joinedAt: string;
 };

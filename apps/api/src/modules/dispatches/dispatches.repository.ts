@@ -103,6 +103,25 @@ export class DispatchesRepository {
     );
   }
 
+  /** The dispatches I was sent to, across all my teams. Newest first. */
+  async mine(userId: string, query: DispatchesQuery): Promise<Page<Dispatch>> {
+    const sql = this.sql;
+    const { state, page, pageSize } = query;
+    const where = sql`
+      where ${state === 'open' ? sql`d.closed_at is null` : sql`d.closed_at is not null`}
+      and exists (select 1 from public.dispatch_assignees a where a.dispatch_id = d.id and a.user_id = ${userId})`;
+    const [items, [count]] = await Promise.all([
+      sql<Dispatch[]>`
+        select ${DISPATCH_COLUMNS(sql)} from public.dispatches d ${where}
+        order by d.created_at desc, d.id
+        limit ${pageSize} offset ${(page - 1) * pageSize}`,
+      sql<
+        { total: number }[]
+      >`select count(*)::int as total from public.dispatches d ${where}`,
+    ]);
+    return { items, total: count?.total ?? 0, page, pageSize };
+  }
+
   /** Coordinators see the team's dispatches; a brigadista only the ones they were sent to. Newest first. */
   async list(
     teamId: string,

@@ -70,6 +70,16 @@ export class DispatchesController {
     );
   }
 
+  /** The brigadista's own dispatches, whatever team: the app opens straight on the open one. */
+  @Get('me/dispatches')
+  @polled
+  mine(
+    @UserId() userId: string,
+    @Query({ schema: dispatchesQuery }) query: DispatchesQuery,
+  ): Promise<Page<Dispatch>> {
+    return this.dispatches.mine(userId, query);
+  }
+
   /** The fire's place is copied, so the dispatch outlives the fire's row. Every assignee must be a team brigadista. */
   @Post('teams/:id/dispatches')
   async create(

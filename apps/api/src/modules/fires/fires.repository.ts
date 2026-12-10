@@ -16,6 +16,17 @@ import {
 } from './fires.schema.js';
 
 const MAP_LIMIT = 2000;
+
+/** A ranked row as the contract's Fire. */
+const FIRE_COLUMNS = (sql: Sql) => sql`
+  id, lat, lon,
+  to_json(first_seen) #>> '{}' as "firstSeenAt", to_json(last_seen) #>> '{}' as "lastSeenAt",
+  to_char(first_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "firstSeenLocal",
+  to_char(last_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "lastSeenLocal",
+  detections, satellite, municipality_id as "municipalityId", municipality, state, biome,
+  risk as "fireRisk", days as "daysWithoutRain", precipitation, frp, estimated, risk_date as "riskDataDate",
+  json_build_object('fireRisk', risk, 'dryness', dryness, 'persistence', persistence, 'frp', frp_pct) as factors,
+  score, priority, distance_km as "distanceKm"`;
 const { weights: W, thresholds: T } = PRIORITY_RULE;
 
 @Injectable()
@@ -35,10 +46,16 @@ export class FiresRepository {
     hours: number,
     municipality?: number,
     near?: { lat: number; lon: number },
+    spotOf?: string,
   ) {
     const sql = this.sql;
     const only = municipality
       ? sql`and f.municipality_id = ${municipality}`
+      : sql``;
+    // One fire: only the detections grouped with this one (same rounded point).
+    const spot = spotOf
+      ? sql`and (round(f.lat::numeric, 3), round(f.lon::numeric, 3)) =
+          (select round(o.lat::numeric, 3), round(o.lon::numeric, 3) from public.fires o where o.id = ${spotOf})`
       : sql``;
     const w = (n: number) => sql`${n}::float8`;
     // Haversine on a 6,371 km sphere: a few hundred fires after the index, so no PostGIS.
@@ -72,7 +89,7 @@ export class FiresRepository {
           ${latest('precipitation', sql`f.precipitation is not null`)} as precipitation,
           max(f.frp) as frp, max(f.frp_percentile) as frp_pct
         from public.fires f
-        where f.detected_at >= now() - make_interval(hours => ${hours}) ${only}
+        where f.detected_at >= now() - make_interval(hours => ${hours}) ${only} ${spot}
         group by f.municipality_id, round(f.lat::numeric, 3), round(f.lon::numeric, 3)
       ),
       factored as (
@@ -128,15 +145,7 @@ export class FiresRepository {
 
     const [items, [summary], [ingestion]] = await Promise.all([
       sql<Fire[]>`
-        select id, lat, lon,
-          to_json(first_seen) #>> '{}' as "firstSeenAt", to_json(last_seen) #>> '{}' as "lastSeenAt",
-          to_char(first_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "firstSeenLocal",
-          to_char(last_seen at time zone timezone, 'DD/MM/YYYY HH24:MI') as "lastSeenLocal",
-          detections, satellite, municipality_id as "municipalityId", municipality, state, biome,
-          risk as "fireRisk", days as "daysWithoutRain", precipitation, frp, estimated, risk_date as "riskDataDate",
-          json_build_object('fireRisk', risk, 'dryness', dryness, 'persistence', persistence, 'frp', frp_pct) as factors,
-          score, priority, distance_km as "distanceKm"
-        from ${ranked()}
+        select ${FIRE_COLUMNS(sql)} from ${ranked()}
         order by ${orderBy}
         limit ${pageSize} offset ${(page - 1) * pageSize}`,
       sql<
@@ -166,6 +175,25 @@ export class FiresRepository {
       rule: PRIORITY_RULE,
       updatedAt: ingestion?.updatedAt ?? null,
     };
+  }
+
+  /**
+   * One fire by the id of any of its detections (a dispatch keeps the id it was sent to), grouped over the last 7 days,
+   * or since that detection when it is older.
+   */
+  async find(
+    id: string,
+    near?: { lat: number; lon: number },
+  ): Promise<Fire | undefined> {
+    const sql = this.sql;
+    const [seen] = await sql<{ municipality_id: number; hours: number }[]>`
+      select municipality_id, ceil(extract(epoch from now() - detected_at) / 3600)::int + 1 as hours
+      from public.fires where id = ${id}`;
+    if (!seen) return undefined;
+    const [fire] = await sql<Fire[]>`
+      select ${FIRE_COLUMNS(sql)}
+      from ${this.ranked(Math.max(PERIOD_HOURS['7d'], seen.hours), seen.municipality_id, near, id)}`;
+    return fire;
   }
 
   /** Every fire of the period for the map, the most urgent first when the cap cuts. */

@@ -18,6 +18,7 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { TeamAccess } from '../teams/teams.access.js';
 import { notTeamCoordinator } from '../teams/teams.errors.js';
 import { uuid } from '../teams/teams.schema.js';
@@ -52,7 +53,23 @@ export class DispatchesController {
   constructor(
     private readonly dispatches: DispatchesRepository,
     private readonly teams: TeamAccess,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  /** Tells the dispatch's people (assignees and coordinators) what changed, never the one who did it. */
+  private async tell(
+    dispatchId: string,
+    by: string,
+    to: 'assignees' | 'everyone',
+    event: (who: { by: string | null; municipality: string | null }) => Parameters<NotificationsService['notify']>[1],
+  ) {
+    const [people, name] = await Promise.all([this.dispatches.audience(dispatchId), this.dispatches.userName(by)]);
+    const recipients = to === 'assignees' ? people.assignees : [...people.assignees, ...people.coordinators];
+    this.notifications.notify(
+      recipients.filter((id) => id !== by),
+      event({ by: name, municipality: people.municipality }),
+    );
+  }
 
   @Get('teams/:id/dispatches')
   @polled
@@ -80,7 +97,10 @@ export class DispatchesController {
     return this.dispatches.mine(userId, query);
   }
 
-  /** The fire's place is copied, so the dispatch outlives the fire's row. Every assignee must be a team brigadista. */
+  /**
+   * The fire's place is copied, so the dispatch outlives the fire's row; a place that is not a fire has no
+   * municipality. Every assignee must be a team brigadista.
+   */
   @Post('teams/:id/dispatches')
   async create(
     @UserId() userId: string,
@@ -88,7 +108,10 @@ export class DispatchesController {
     @Body({ schema: createDispatch }) body: CreateDispatch,
   ): Promise<Dispatch> {
     const teamId = await this.teams.coordinator(raw, userId);
-    const fire = await this.dispatches.fire(body.fireId);
+    const fire =
+      'fireId' in body
+        ? await this.dispatches.fire(body.fireId)
+        : { lat: body.lat, lon: body.lon, municipality_id: null };
     if (!fire) throw fireNotFound();
     if (
       (await this.dispatches.countBrigadistas(teamId, body.assignees)) !==
@@ -97,10 +120,11 @@ export class DispatchesController {
       throw assigneeNotBrigadista();
     const id = await this.dispatches.create(
       teamId,
-      { id: body.fireId, ...fire },
+      { id: 'fireId' in body ? body.fireId : null, ...fire },
       body.assignees,
       userId,
     );
+    await this.tell(id, userId, 'assignees', (w) => ({ kind: 'dispatch_created', dispatchId: id, ...w }));
     return this.dispatches.find(id);
   }
 
@@ -133,6 +157,12 @@ export class DispatchesController {
       ))
     )
       throw invalidStatusTransition();
+    await this.tell(dispatch.id, userId, 'everyone', ({ by }) => ({
+      kind: 'dispatch_status',
+      dispatchId: dispatch.id,
+      status: body.status,
+      by,
+    }));
     return this.dispatches.find(dispatch.id);
   }
 
@@ -161,6 +191,11 @@ export class DispatchesController {
       `${target.lat.toFixed(4)},${target.lon.toFixed(4)}`,
       userId,
     );
+    await this.tell(dispatch.id, userId, 'assignees', ({ by }) => ({
+      kind: 'dispatch_destination',
+      dispatchId: dispatch.id,
+      by,
+    }));
     return this.dispatches.find(dispatch.id);
   }
 
@@ -182,7 +217,14 @@ export class DispatchesController {
     @Body({ schema: newMessage }) body: z.infer<typeof newMessage>,
   ): Promise<DispatchMessage> {
     const dispatch = await this.visible(raw, userId);
-    return this.dispatches.addMessage(dispatch.id, userId, body.body);
+    const message = await this.dispatches.addMessage(dispatch.id, userId, body.body);
+    await this.tell(dispatch.id, userId, 'everyone', ({ by }) => ({
+      kind: 'dispatch_message',
+      dispatchId: dispatch.id,
+      by,
+      text: body.body,
+    }));
+    return message;
   }
 
   /** My last position, kept only while I have an open dispatch; never a history. */

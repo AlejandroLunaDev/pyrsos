@@ -2,6 +2,8 @@ import type { Alert } from '@repo/contracts';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { TeamsRepository } from '../teams/teams.repository.js';
 import { UserId } from '../auth/user-id.decorator.js';
 import { baseNotFound } from '../bases/bases.errors.js';
 import { BasesRepository } from '../bases/bases.repository.js';
@@ -23,6 +25,8 @@ export class AlertsController {
     private readonly bases: BasesRepository,
     private readonly fires: FiresRepository,
     private readonly municipalities: MunicipalitiesRepository,
+    private readonly teamsRepository: TeamsRepository,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Any member can send one; distances are from one of my own bases. */
@@ -69,6 +73,14 @@ export class AlertsController {
         baseName,
       }),
     });
+    const [team, members] = await Promise.all([
+      this.teamsRepository.find(teamId, userId),
+      this.teamsRepository.members(teamId, false),
+    ]);
+    this.notifications.notify(
+      members.map((m) => m.userId).filter((id) => id !== userId),
+      { kind: 'alert_created', alertId: id, teamName: team?.name ?? 'equipe', high: alta.length },
+    );
     return (await this.alerts.find(id))!;
   }
 

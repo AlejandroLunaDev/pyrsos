@@ -29,7 +29,7 @@ export async function FirePage({ id, backHref, children }: { id: string; backHre
         {token && (
           // Static Mapbox image: a picture of the spot, no map script needed.
           <Image
-            src={`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/static/${pin}/${fire.lon},${fire.lat},11/390x210@2x?access_token=${token}`}
+            src={`https://api.mapbox.com/styles/v1/mapbox/standard/static/${pin}/${fire.lon},${fire.lat},11/390x210@2x?access_token=${token}`}
             alt={`Mapa do foco em ${fire.municipality}`}
             fill
             unoptimized

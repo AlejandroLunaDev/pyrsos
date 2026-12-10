@@ -125,7 +125,7 @@ function StaticMap({ dispatch, locations }: { dispatch: Dispatch; locations: Mem
   const view = locations.length > 0 ? "auto/440x240@2x?padding=40&" : `${dispatch.targetLon},${dispatch.targetLat},11/440x240@2x?`;
   return (
     <Image
-      src={`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/static/${pins}/${view}access_token=${token}`}
+      src={`https://api.mapbox.com/styles/v1/mapbox/standard/static/${pins}/${view}access_token=${token}`}
       alt="Mapa do despacho: destino em vermelho, equipe em azul"
       fill
       unoptimized

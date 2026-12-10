@@ -17,6 +17,20 @@ type Props = {
   members?: { id: string; lat: number; lon: number; label: string }[];
 };
 
+// Mapbox Standard, faded theme, tinted with the brand: warm sand land, sage greens, muted river blue, quiet labels.
+const BASEMAP = {
+  theme: "faded",
+  showPointOfInterestLabels: false,
+  colorLand: "#f6f1e7",
+  colorGreenspace: "#d3dfc6",
+  colorWater: "#a8c8e1",
+  colorRoads: "#ffffff",
+  colorTrunks: "#efe2cc",
+  colorMotorways: "#e6c9a1",
+  colorPlaceLabels: "#5a5248",
+  colorRoadLabels: "#6b6257",
+  colorAdminBoundaries: "#c8b89c",
+};
 const COLORS = { alta: "#d63a2a", media: "#e8a020", baixa: "#4c9a4c" } as const;
 const RANK = { alta: 3, media: 2, baixa: 1 } as const;
 // Room for the header on top and the bottom sheet below, so the fires are not hidden behind them.
@@ -37,7 +51,8 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref, m
     mapboxgl.accessToken = token;
     const m = new mapboxgl.Map({
       container: container.current,
-      style: "mapbox://styles/mapbox/outdoors-v12",
+      style: "mapbox://styles/mapbox/standard",
+      config: { basemap: BASEMAP },
       bounds: bbox ?? [-74, -34, -34, 6], // Brazil when the municipality has no outline yet
       fitBoundsOptions: { padding: PADDING },
     });

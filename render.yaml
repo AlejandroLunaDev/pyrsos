@@ -2,7 +2,7 @@
 # Build from the repo root (no rootDir): pnpm needs the workspace manifest, the lockfile and packages/.
 services:
   - type: web
-    name: api
+    name: pyrsos-api
     runtime: node
     plan: free
     # Next to Supabase's us-east-1 and Vercel's default function region (iad1).

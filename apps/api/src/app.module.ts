@@ -16,6 +16,7 @@ import { AlertsModule } from './modules/alerts/alerts.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { AiModule } from './core/ai/ai.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
 
 /** Health check: public and never rate limited, or Render's checks and an uptime pinger would mark the API down. */
 @OpenToBrowsers()
@@ -31,7 +32,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule, MunicipalitiesModule, FiresModule, TeamsModule, DispatchesModule, BasesModule, AlertsModule, ProfileModule, ReportsModule, AiModule],
+  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule, MunicipalitiesModule, FiresModule, TeamsModule, DispatchesModule, BasesModule, AlertsModule, ProfileModule, ReportsModule, AiModule, ScheduleModule.forRoot()],
   controllers: [HealthController],
   providers: [
     // Global guards run in this order: who the person is first, then how often they may call.

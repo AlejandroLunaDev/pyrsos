@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
 import { z } from 'zod';
 import { type FileResult, IngestRepository } from './ingest.repository.js';
 import { bboxOf, ibgeMesh, parseInpeCsv } from './ingest.schema.js';
@@ -33,17 +38,41 @@ export type IngestResult = {
 };
 
 @Injectable()
-export class IngestService {
+export class IngestService implements OnApplicationBootstrap {
   private readonly logger = new Logger('Ingest');
 
+  // The run in progress: the schedule and POST /ingest share it instead of loading the same files twice at once.
+  private current: Promise<IngestResult> | null = null;
+
   constructor(private readonly repository: IngestRepository) {}
+
+  /** Every 10 minutes, and once when the instance starts (Render's free plan wakes it from sleep). */
+  @Interval(10 * 60_000)
+  async scheduled(): Promise<void> {
+    try {
+      await this.run();
+    } catch (error) {
+      this.logger.error(`Scheduled ingestion failed: ${(error as Error).message}`);
+    }
+  }
+
+  onApplicationBootstrap(): void {
+    void this.scheduled();
+  }
+
+  run(): Promise<IngestResult> {
+    this.current ??= this.load().finally(() => {
+      this.current = null;
+    });
+    return this.current;
+  }
 
   /**
    * The last three daily files (named by GMT date): INPE adds late detections after midnight and fills risco_fogo,
    * numero_dias_sem_chuva and precipitacao only the next day, so older files are reloaded until they settle.
    * A file INPE has not published yet is `missing`, not an error; one file failing never stops the others.
    */
-  async run(now = new Date()): Promise<IngestResult> {
+  private async load(now = new Date()): Promise<IngestResult> {
     const municipalitiesLoaded = await this.loadMunicipalitiesOnce();
     const boundsLoaded = await this.loadBoundsOnce();
     const files: FileResult[] = [];

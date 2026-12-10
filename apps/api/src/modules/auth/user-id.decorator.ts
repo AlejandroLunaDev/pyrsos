@@ -3,5 +3,6 @@ import type { AuthedRequest } from './auth.guard.js';
 
 /** The caller's id (public.users.id), set by AuthGuard. */
 export const UserId = createParamDecorator(
-  (_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<AuthedRequest>().userId!,
+  (_: unknown, context: ExecutionContext) =>
+    context.switchToHttp().getRequest<AuthedRequest>().userId!,
 );

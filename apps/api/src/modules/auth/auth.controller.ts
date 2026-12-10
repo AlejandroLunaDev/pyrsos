@@ -1,4 +1,9 @@
-import type { CreateSessionRequest, Me, RefreshSessionRequest, TokenPair } from '@repo/contracts';
+import type {
+  CreateSessionRequest,
+  Me,
+  RefreshSessionRequest,
+  TokenPair,
+} from '@repo/contracts';
 import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
@@ -9,7 +14,9 @@ import { type Client, SessionsService } from './sessions.service.js';
 import { UserId } from './user-id.decorator.js';
 
 // Trust boundary: a Supabase access token and one of ours are a few hundred bytes to a few KB.
-const createSession = z.object({ supabaseToken: z.string().min(1).max(8000) }).strict();
+const createSession = z
+  .object({ supabaseToken: z.string().min(1).max(8000) })
+  .strict();
 const refreshSession = z
   .object({
     refreshToken: z.string().min(1).max(200),
@@ -54,14 +61,19 @@ export class AuthController {
   ): Promise<TokenPair> {
     const authorization = request.headers.authorization;
     // An invalid bearer is a 401 that changes nothing: a plain sign-in would silently lose the guest's progress.
-    const current = typeof authorization === 'string' ? await this.sessions.authenticate(authorization) : null;
+    const current =
+      typeof authorization === 'string'
+        ? await this.sessions.authenticate(authorization)
+        : null;
     return this.auth.signIn(body.supabaseToken, current, client(request));
   }
 
   @Public()
   @Post('refresh')
   @HttpCode(200)
-  refresh(@Body({ schema: refreshSession }) body: RefreshSessionRequest): Promise<TokenPair> {
+  refresh(
+    @Body({ schema: refreshSession }) body: RefreshSessionRequest,
+  ): Promise<TokenPair> {
     return this.sessions.rotate(body.refreshToken, body.deadline);
   }
 

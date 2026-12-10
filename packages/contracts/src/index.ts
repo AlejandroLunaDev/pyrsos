@@ -76,16 +76,236 @@ export type AuthErrorCode =
   /** 429 */
   | "too_many_requests";
 
-// The example module. Replace it with the challenge's own areas, keeping the same shape.
+// Fires: INPE heat spots (focos de calor) and the IBGE municipalities they belong to.
 
-export type ItemSort = "relevance" | "rating" | "newest" | "name";
-
-export type Item = {
+/** GET /municipalities?s= (accent-insensitive name search) and GET /municipalities/:id. */
+export type Municipality = {
+  /** IBGE 7-digit code, the same as INPE's municipio_id. */
   id: number;
   name: string;
-  category: string;
-  /** 0 to 10. */
-  rating: number;
-  votes: number;
+  /** State abbreviation, e.g. "MT". */
+  uf: string;
+  /** [minLon, minLat, maxLon, maxLat] (Mapbox fitBounds order), from IBGE's mesh; null until it is loaded. */
+  bbox: [number, number, number, number] | null;
+};
+
+/** GET /municipalities/:id/boundary: the outline to draw, a GeoJSON geometry in lon/lat (IBGE, minimum quality). */
+export type MunicipalityBoundary =
+  | { type: "Polygon"; coordinates: number[][][] }
+  | { type: "MultiPolygon"; coordinates: number[][][][] };
+
+export type FirePriority = "alta" | "media" | "baixa";
+export type FirePeriod = "24h" | "48h" | "7d";
+export type FireSort = "priority" | "recent" | "distance";
+
+/** The four inputs of the score, each 0 to 1; null is "sem dado", left out with its weight. */
+export type FireFactors = {
+  /** INPE's risco_fogo. */
+  fireRisk: number | null;
+  /** min(days without rain, 30) / 30. */
+  dryness: number | null;
+  /** Half how often it was seen (12 detections or more = 1), half how recently (now = 1, 24 h ago = 0). */
+  persistence: number;
+  /** FRP percentile among the same satellite's fires of the last 7 days: FRP is not comparable across satellites. */
+  frp: number | null;
+};
+
+/**
+ * The priority rule, sent with every list so the screen explains the very numbers the API used:
+ * score = Σ weight × factor over the factors that have data, divided by the sum of those weights.
+ */
+export type PriorityRule = {
+  weights: Record<keyof FireFactors, number>;
+  /** score >= alta → alta; >= media → media; else baixa. */
+  thresholds: { alta: number; media: number };
+};
+
+/**
+ * One fire: INPE's detections of the same spot (same point to ~100 m, same municipality) grouped, because GOES-19
+ * reports the same pixel every 10 minutes. Values are the latest detection's unless said otherwise. null = "sem dado".
+ */
+export type Fire = {
+  /** INPE's id of the latest detection: what a dispatch points to. */
+  id: string;
+  lat: number;
+  lon: number;
+  /** ISO 8601, UTC. */
+  firstSeenAt: string;
+  lastSeenAt: string;
+  /** "08/12/2026 21:30" in the municipality's own clock (UTC-3, -4 or -5). */
+  firstSeenLocal: string;
+  lastSeenLocal: string;
+  /** How many detections this fire grouped: "detectado 14×". */
+  detections: number;
+  satellite: string;
+  municipalityId: number;
+  municipality: string;
+  state: string;
+  biome: string | null;
+  /** 0 to 1. */
+  fireRisk: number | null;
+  daysWithoutRain: number | null;
+  /** mm. */
+  precipitation: number | null;
+  /** Fire radiative power, MW: the strongest detection of the group. */
+  frp: number | null;
+  /**
+   * INPE fills risk and days without rain only the next day. When this fire has none yet, they come from the
+   * municipality's latest complete data and this is true; `riskDataDate` says from when ("Dados de 08/12").
+   */
+  estimated: boolean;
+  /** "08/12/2026": the local date of the risk and days without rain shown, or null when there are none. */
+  riskDataDate: string | null;
+  factors: FireFactors;
+  /** 0 to 1. */
+  score: number;
+  priority: FirePriority;
+  /** Only when the request sent `near`. */
+  distanceKm: number | null;
+};
+
+/** GET /fires?municipality=&period=&sort=&near=lat,lon&page=&pageSize= */
+export type FiresPage = Page<Fire> & {
+  /** Counts of the whole period (fires, not detections), not just this page. */
+  summary: Record<FirePriority, number> & { total: number; detections: number };
+  rule: PriorityRule;
+  /** When the last INPE file was loaded (ISO 8601), or null before the first load. */
+  updatedAt: string | null;
+};
+
+/** GET /fires/map?municipality=&period=: every fire of the period for the map and its heatmap, at most 2,000. */
+export type FirePoint = Pick<Fire, "id" | "lat" | "lon" | "priority" | "detections">;
+
+/** GET /fires/hot?period=&limit=: where Brazil is burning, most alta fires first (the home when mine is quiet). */
+export type HotMunicipality = {
+  municipality: Municipality;
+  alta: number;
+  total: number;
+  /** The highest priority among its fires. */
+  maxPriority: FirePriority;
+};
+
+/** The `error.code` of a fires error. */
+export type FiresErrorCode = "municipality_not_found";
+
+// Teams (brigades): every route needs a session, and every check is per team.
+
+export type TeamRole = "coordenador" | "brigadista";
+
+/**
+ * GET /teams (my teams; pending email invitations for my Google email are claimed first), POST /teams
+ * { name, municipalityId }, PATCH /teams/:id { name?, municipalityId? } (coordinators).
+ */
+export type Team = {
+  id: string;
+  name: string;
+  /** The one municipality the brigade covers: its map opens there. */
+  municipality: Municipality;
+  /** My roles in this team: one or both. */
+  roles: TeamRole[];
+  memberCount: number;
   createdAt: string;
 };
+
+/** GET /teams/:id/members. `email` only for coordinators. */
+export type TeamMember = {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  roles: TeamRole[];
+  joinedAt: string;
+};
+
+/**
+ * GET /teams/:id/invites (coordinators): pending invitations. POST /teams/:id/invites with
+ * { kind: "link", role, maxUses? } or { kind: "email", email, role }. Nothing is ever sent: a link is shared by hand,
+ * an email is claimed when that Google account signs in. Both expire after 14 days.
+ */
+export type Invite = {
+  id: string;
+  kind: "link" | "email";
+  role: TeamRole;
+  /** kind "email" only. */
+  email: string | null;
+  uses: number;
+  maxUses: number | null;
+  expiresAt: string;
+  createdAt: string;
+};
+
+/** POST /teams/:id/invites { kind: "link" } answers this once: the token is not stored and cannot be read again. */
+export type CreatedInvite = Invite & { token: string | null };
+
+/** POST /invites/accept { token }: guests too. Answers the team joined. */
+export type AcceptInviteRequest = { token: string };
+
+/** PUT /teams/:id/members/:userId { roles } (coordinators). DELETE removes a member, or leaves when it is me. */
+export type UpdateMemberRequest = { roles: TeamRole[] };
+
+/** enviado → a_caminho → no_local → concluido | falso_alarme. The last two close it. */
+export type DispatchStatus = "enviado" | "a_caminho" | "no_local" | "concluido" | "falso_alarme";
+
+/**
+ * GET /teams/:id/dispatches?state=open|closed&page= (coordinators see the team's, brigadistas their own),
+ * GET /dispatches/:id, POST /teams/:id/dispatches { fireId, assignees: userId[] } (coordinators).
+ */
+export type Dispatch = {
+  id: string;
+  teamId: string;
+  fireId: string | null;
+  municipalityId: number | null;
+  targetLat: number;
+  targetLon: number;
+  status: DispatchStatus;
+  assignees: { userId: string; name: string | null }[];
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+};
+
+/** PATCH /dispatches/:id/status. Assignees move it forward; coordinators can also close it. */
+export type UpdateDispatchStatusRequest = { status: DispatchStatus };
+
+/** PATCH /dispatches/:id/destination (coordinators): another fire, or a point. Leaves a "destination" message. */
+export type UpdateDispatchDestinationRequest = { fireId: string } | { lat: number; lon: number };
+
+/** GET /dispatches/:id/messages?after=<id> (poll for new ones), POST /dispatches/:id/messages { body } (≤ 500). */
+export type DispatchMessage = {
+  id: number;
+  dispatchId: string;
+  authorId: string | null;
+  authorName: string | null;
+  kind: "text" | "status" | "destination";
+  body: string;
+  createdAt: string;
+};
+
+/**
+ * PUT /me/location { lat, lon, accuracy? }: kept only while I have an open dispatch, last position only (204).
+ * GET /teams/:id/locations (coordinators): members with an open dispatch of that team, seen in the last 30 minutes.
+ */
+export type MemberLocation = {
+  userId: string;
+  name: string | null;
+  lat: number;
+  lon: number;
+  /** Meters. */
+  accuracy: number | null;
+  updatedAt: string;
+  dispatchId: string;
+};
+
+/** The `error.code` of a teams or dispatches error. */
+export type TeamsErrorCode =
+  | "team_not_found"
+  | "last_coordinator"
+  | "not_team_coordinator"
+  | "member_not_found"
+  | "invite_not_found"
+  | "invite_invalid"
+  | "dispatch_not_found"
+  | "fire_not_found"
+  | "assignee_not_brigadista"
+  | "invalid_status_transition"
+  | "no_open_dispatch";

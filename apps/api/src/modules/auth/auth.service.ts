@@ -1,8 +1,16 @@
 import type { Me, TokenPair } from '@repo/contracts';
 import { Injectable } from '@nestjs/common';
-import { invalidIdentityToken, unauthorized, userBanned } from './auth.errors.js';
+import {
+  invalidIdentityToken,
+  unauthorized,
+  userBanned,
+} from './auth.errors.js';
 import { AuthRepository } from './auth.repository.js';
-import { type Caller, type Client, SessionsService } from './sessions.service.js';
+import {
+  type Caller,
+  type Client,
+  SessionsService,
+} from './sessions.service.js';
 import { SupabaseIdentity } from './supabase-identity.js';
 
 /**
@@ -26,7 +34,11 @@ export class AuthService {
    * keeping its progress. A Google that already has a user loads it, and the guest left behind is deleted with its
    * progress. Always a new session: the current one ends.
    */
-  async signIn(supabaseToken: string, current: Caller | null, client: Client): Promise<TokenPair> {
+  async signIn(
+    supabaseToken: string,
+    current: Caller | null,
+    client: Client,
+  ): Promise<TokenPair> {
     const identity = await this.supabase.verify(supabaseToken);
     if (!identity) throw invalidIdentityToken();
 
@@ -35,11 +47,14 @@ export class AuthService {
     // shortcut: two simultaneous first sign-ins of one Google can make promote break the unique key (a 409 conflict
     // the retry clears); a transaction with a row lock would close it if it ever shows up.
     const userId =
-      !owner && current?.guest && (await this.repository.promote(current.userId, identity))
+      !owner &&
+      current?.guest &&
+      (await this.repository.promote(current.userId, identity))
         ? current.userId
         : await this.repository.saveGoogleUser(identity);
 
-    if (current?.guest && current.userId !== userId) await this.repository.deleteGuest(current.userId);
+    if (current?.guest && current.userId !== userId)
+      await this.repository.deleteGuest(current.userId);
     else if (current) await this.sessions.revoke(current.sessionId, 'switched');
 
     return this.sessions.open(userId, client);
@@ -48,6 +63,11 @@ export class AuthService {
   async me(userId: string): Promise<Me> {
     const user = await this.repository.findUser(userId);
     if (!user) throw unauthorized();
-    return { id: user.id, guest: user.googleSub === null, email: user.email, name: user.name };
+    return {
+      id: user.id,
+      guest: user.googleSub === null,
+      email: user.email,
+      name: user.name,
+    };
   }
 }

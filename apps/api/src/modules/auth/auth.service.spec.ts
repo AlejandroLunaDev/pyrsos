@@ -1,11 +1,19 @@
-import type { AuthRepository, GoogleIdentity, UserRow } from './auth.repository.js';
+import type {
+  AuthRepository,
+  GoogleIdentity,
+  UserRow,
+} from './auth.repository.js';
 import { AuthService } from './auth.service.js';
 import type { Caller, SessionsService } from './sessions.service.js';
 import type { SupabaseIdentity } from './supabase-identity.js';
 
 vi.mock('../../core/config/env.js', () => ({ env: {} }));
 
-const identity: GoogleIdentity = { googleSub: 'g-1', email: 'a@b.c', name: 'Ana' };
+const identity: GoogleIdentity = {
+  googleSub: 'g-1',
+  email: 'a@b.c',
+  name: 'Ana',
+};
 const client = { userAgent: 'UA', ip: '1.1.1.1' };
 const guest: Caller = { userId: 'guest-1', sessionId: 'sess-g', guest: true };
 const member: Caller = { userId: 'user-9', sessionId: 'sess-m', guest: false };
@@ -30,7 +38,11 @@ describe('AuthService.signIn', () => {
   let service: AuthService;
 
   beforeEach(() => {
-    for (const fn of [...Object.values(repository), ...Object.values(sessions), ...Object.values(supabase)])
+    for (const fn of [
+      ...Object.values(repository),
+      ...Object.values(sessions),
+      ...Object.values(supabase),
+    ])
       fn.mockReset();
     supabase.verify.mockResolvedValue(identity);
     repository.findUserByGoogle.mockResolvedValue(null);
@@ -105,9 +117,14 @@ describe('AuthService.signIn', () => {
   });
 
   it('answers 403 user_banned for a banned owner, changing nothing', async () => {
-    repository.findUserByGoogle.mockResolvedValue(owner({ bannedAt: new Date() }));
+    repository.findUserByGoogle.mockResolvedValue(
+      owner({ bannedAt: new Date() }),
+    );
 
-    await expect(service.signIn('tok', guest, client)).rejects.toMatchObject({ status: 403, code: 'user_banned' });
+    await expect(service.signIn('tok', guest, client)).rejects.toMatchObject({
+      status: 403,
+      code: 'user_banned',
+    });
     expect(repository.deleteGuest).not.toHaveBeenCalled();
     expect(sessions.revoke).not.toHaveBeenCalled();
     expect(sessions.open).not.toHaveBeenCalled();

@@ -25,12 +25,18 @@ function message(error: unknown): string {
 
 const createInput = z.object({ assignees: z.array(z.uuid()).min(1, "Escolha pelo menos uma pessoa.").max(20) });
 
-export async function createDispatch(teamId: string, fireId: string, _: FormState, form: FormData): Promise<FormState> {
+// A fire's id, or a place the assistant proposed (bound arguments come from the browser: validated like any input).
+const destination = z.union([z.string().min(1).max(200), z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })]);
+
+export async function createDispatch(teamId: string, to: string | { lat: number; lon: number }, _: FormState, form: FormData): Promise<FormState> {
   const input = createInput.safeParse({ assignees: form.getAll("assignees") });
   if (!input.success) return { error: input.error.issues[0]?.message };
+  const target = destination.safeParse(to);
+  if (!target.success) return { error: MESSAGES.validation_failed };
+  const where = typeof target.data === "string" ? { fireId: target.data } : { lat: target.data.lat, lon: target.data.lon };
   let dispatch: Dispatch;
   try {
-    dispatch = await api<Dispatch>(`/teams/${encodeURIComponent(teamId)}/dispatches`, { method: "POST", body: { fireId, assignees: input.data.assignees } });
+    dispatch = await api<Dispatch>(`/teams/${encodeURIComponent(teamId)}/dispatches`, { method: "POST", body: { ...where, assignees: input.data.assignees } });
   } catch (error) {
     return { error: message(error) };
   }

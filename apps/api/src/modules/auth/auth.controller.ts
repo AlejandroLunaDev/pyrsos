@@ -7,6 +7,8 @@ import type {
 import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
+import { ProfileRepository } from '../profile/profile.repository.js';
+import { unauthorized } from './auth.errors.js';
 import type { AuthedRequest } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { Public } from './public.decorator.js';
@@ -41,6 +43,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
+    private readonly profile: ProfileRepository,
   ) {}
 
   /** A guest: a user with no identity yet, and its session. */
@@ -91,7 +94,9 @@ export class AuthController {
 
   @SkipThrottle({ burst: true, daily: true })
   @Get('me')
-  me(@UserId() userId: string): Promise<Me> {
-    return this.auth.me(userId);
+  async me(@UserId() userId: string): Promise<Me> {
+    const me = await this.profile.find(userId);
+    if (!me) throw unauthorized();
+    return me;
   }
 }

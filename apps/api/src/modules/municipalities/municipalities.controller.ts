@@ -1,21 +1,33 @@
-import type { Municipality, MunicipalityBoundary, Page } from '@repo/contracts';
+import type {
+  Municipality,
+  MunicipalityBoundary,
+  Page,
+  Weather,
+} from '@repo/contracts';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator.js';
-import { municipalityNotFound } from './municipalities.errors.js';
+import {
+  municipalityNotFound,
+  weatherUnavailable,
+} from './municipalities.errors.js';
 import { MunicipalitiesRepository } from './municipalities.repository.js';
 import {
   municipalitiesQuery,
   type MunicipalitiesQuery,
   municipalityId,
 } from './municipalities.schema.js';
+import { WeatherClient } from './municipalities.weather.js';
 
 // Public data every visitor shares: no session (the internal secret still is), and a cheap read is not rate limited.
 @Public()
 @SkipThrottle({ burst: true, daily: true })
 @Controller('municipalities')
 export class MunicipalitiesController {
-  constructor(private readonly municipalities: MunicipalitiesRepository) {}
+  constructor(
+    private readonly municipalities: MunicipalitiesRepository,
+    private readonly weather: WeatherClient,
+  ) {}
 
   @Get()
   search(
@@ -44,5 +56,23 @@ export class MunicipalitiesController {
       : undefined;
     if (!boundary) throw municipalityNotFound();
     return boundary;
+  }
+
+  /** Current weather at the municipality's center: context for the map, never part of the score. */
+  @Get(':id/weather')
+  async currentWeather(@Param('id') raw: string): Promise<Weather> {
+    const id = municipalityId.safeParse(raw);
+    const municipality = id.success
+      ? await this.municipalities.find(id.data)
+      : undefined;
+    if (!municipality?.bbox) throw municipalityNotFound();
+    const [minLon, minLat, maxLon, maxLat] = municipality.bbox;
+    const weather = await this.weather.current(
+      municipality.id,
+      Number(((minLat + maxLat) / 2).toFixed(4)),
+      Number(((minLon + maxLon) / 2).toFixed(4)),
+    );
+    if (!weather) throw weatherUnavailable();
+    return weather;
   }
 }

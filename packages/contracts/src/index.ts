@@ -50,13 +50,44 @@ export type RefreshSessionRequest = {
   deadline: number;
 };
 
-/** GET /auth/me: the account. */
+/** The app's fixed llama brigadista avatars; the images live in the web. */
+export type AvatarId = "llama-1" | "llama-2" | "llama-3" | "llama-4" | "llama-5" | "llama-6" | "llama-7" | "llama-8";
+
+/** GET /auth/me: the account and its profile. */
 export type Me = {
   id: string;
   /** A guest has no identity yet. */
   guest: boolean;
   email: string | null;
+  /** Google's name until the person edits it; then theirs, kept across sign-ins. */
   name: string | null;
+  /** The chosen llama; null: show `pictureUrl`, or the default llama when there is none. */
+  avatar: AvatarId | null;
+  /** Google's photo (https), refreshed at every sign-in; null for guests. */
+  pictureUrl: string | null;
+  /** Digits with an optional leading +; seen only by the coordinators of my teams. */
+  phone: string | null;
+  /** Which onboarding path I chose. Not a permission: roles are per team. */
+  intent: TeamRole | null;
+  /** Where my map opens while I have no team. */
+  homeMunicipality: Municipality | null;
+  /** Null: show the onboarding. */
+  onboardedAt: string | null;
+};
+
+/**
+ * PATCH /me/profile (guests too) → Me. Only the fields sent change; null clears avatar, phone, intent and
+ * homeMunicipalityId. `onboarded: true` marks the onboarding done. 404 municipality_not_found for an unknown municipality.
+ * DELETE /me (204): deletes the account and everything that is only mine; 409 last_coordinator while I am the only
+ * coordinator of a team that has other members. The session ends with it: clear the cookie.
+ */
+export type UpdateProfileRequest = {
+  name?: string;
+  avatar?: AvatarId | null;
+  phone?: string | null;
+  intent?: TeamRole | null;
+  homeMunicipalityId?: number | null;
+  onboarded?: true;
 };
 
 /** The `error.code` of an auth error. */
@@ -192,7 +223,27 @@ export type HotMunicipality = {
 };
 
 /** The `error.code` of a fires error. */
-export type FiresErrorCode = "municipality_not_found" | "fire_not_found";
+export type FiresErrorCode = "municipality_not_found" | "fire_not_found" | "weather_unavailable";
+
+/**
+ * GET /municipalities/:id/weather: current conditions at the municipality's center (Open-Meteo, cached 15 minutes).
+ * Context only: not part of the priority score. 503 weather_unavailable when Open-Meteo cannot be reached.
+ */
+export type Weather = {
+  temperatureC: number;
+  /** %. */
+  relativeHumidity: number;
+  windSpeedKmh: number;
+  /** Where the wind comes from, degrees (0 = north). */
+  windDirectionDeg: number;
+  /** The same as a Portuguese compass point: N, NE, L, SE, S, SO, O, NO. */
+  windDirection: string;
+  /** Last 15 minutes, mm. */
+  precipitationMm: number;
+  /** ISO 8601, UTC. */
+  observedAt: string;
+  source: "Open-Meteo";
+};
 
 // Teams (brigades): every route needs a session, and every check is per team.
 
@@ -213,11 +264,15 @@ export type Team = {
   createdAt: string;
 };
 
-/** GET /teams/:id/members. `email` only for coordinators. */
+/** GET /teams/:id/members. `email` and `phone` only for coordinators. */
 export type TeamMember = {
   userId: string;
   name: string | null;
+  avatar: AvatarId | null;
+  pictureUrl: string | null;
+  /** Coordinators only, like `phone`. */
   email: string | null;
+  phone: string | null;
   roles: TeamRole[];
   joinedAt: string;
 };
@@ -305,6 +360,45 @@ export type MemberLocation = {
   dispatchId: string;
 };
 
+/**
+ * A place a person measures distances from. GET /me/bases, POST /me/bases { name, lat, lon },
+ * PATCH /me/bases/:id { name?, lat?, lon? }, DELETE /me/bases/:id (204). At most 10 per person (409 base_limit).
+ */
+export type Base = {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  createdAt: string;
+};
+
+/**
+ * POST /teams/:id/alerts { baseId?, period? = "24h" } (any team member): the team municipality's alta fires frozen at
+ * this moment (the 5 most urgent when there is no alta), with each one's distance from my base when given.
+ * GET /alerts/:id: the same, public (no session), for /aviso/[id] and WhatsApp. It never carries the base's
+ * coordinates, only its name. GET /teams/:id/alerts: the team's, newest first (20).
+ */
+export type Alert = {
+  id: string;
+  teamId: string;
+  municipality: Municipality;
+  period: FirePeriod;
+  createdAt: string;
+  /** Name of who sent it; null for a guest. */
+  createdByName: string | null;
+  /** The base the distances are from, or null. */
+  baseName: string | null;
+  /** Most urgent first; `distanceKm` is from the base. */
+  fires: Fire[];
+  /** The whole period at that moment, not only the fires listed. */
+  summary: FiresPage["summary"];
+  rule: PriorityRule;
+  /** When INPE's data behind it was loaded (ISO 8601). */
+  dataUpdatedAt: string | null;
+  /** Ready to paste in WhatsApp, in Portuguese; the web appends the link. */
+  message: string;
+};
+
 /** The `error.code` of a teams or dispatches error. */
 export type TeamsErrorCode =
   | "team_not_found"
@@ -317,4 +411,7 @@ export type TeamsErrorCode =
   | "fire_not_found"
   | "assignee_not_brigadista"
   | "invalid_status_transition"
-  | "no_open_dispatch";
+  | "no_open_dispatch"
+  | "base_not_found"
+  | "base_limit"
+  | "alert_not_found";

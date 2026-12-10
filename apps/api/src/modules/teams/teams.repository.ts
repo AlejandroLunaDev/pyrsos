@@ -88,11 +88,12 @@ export class TeamsRepository {
 
   async members(teamId: string, showEmails: boolean): Promise<TeamMember[]> {
     return this.sql<TeamMember[]>`
-      select m.user_id as "userId", u.name, case when ${showEmails} then u.email end as email,
+      select m.user_id as "userId", u.name, u.avatar, u.picture_url as "pictureUrl",
+        case when ${showEmails} then u.email end as email, case when ${showEmails} then u.phone end as phone,
         array_agg(m.role order by m.role) as roles, to_json(min(m.joined_at)) #>> '{}' as "joinedAt"
       from public.team_members m join public.users u on u.id = m.user_id
       where m.team_id = ${teamId}
-      group by m.user_id, u.name, u.email
+      group by m.user_id, u.id
       order by min(m.joined_at), m.user_id`;
   }
 

@@ -1,8 +1,7 @@
-import type { Me, TokenPair } from '@repo/contracts';
+import type { TokenPair } from '@repo/contracts';
 import { Injectable } from '@nestjs/common';
 import {
   invalidIdentityToken,
-  unauthorized,
   userBanned,
 } from './auth.errors.js';
 import { AuthRepository } from './auth.repository.js';
@@ -58,16 +57,5 @@ export class AuthService {
     else if (current) await this.sessions.revoke(current.sessionId, 'switched');
 
     return this.sessions.open(userId, client);
-  }
-
-  async me(userId: string): Promise<Me> {
-    const user = await this.repository.findUser(userId);
-    if (!user) throw unauthorized();
-    return {
-      id: user.id,
-      guest: user.googleSub === null,
-      email: user.email,
-      name: user.name,
-    };
   }
 }

@@ -6,7 +6,9 @@ import { RateLimitModule } from './core/rate-limit/rate-limit.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { OpenToBrowsers } from './modules/auth/public.decorator.js';
+import { FiresModule } from './modules/fires/fires.module.js';
 import { IngestModule } from './modules/ingest/ingest.module.js';
+import { MunicipalitiesModule } from './modules/municipalities/municipalities.module.js';
 
 /** Health check: public and never rate limited, or Render's checks and an uptime pinger would mark the API down. */
 @OpenToBrowsers()
@@ -22,7 +24,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule],
+  imports: [DatabaseModule, RateLimitModule, AuthModule, IngestModule, MunicipalitiesModule, FiresModule],
   controllers: [HealthController],
   providers: [
     // Global guards run in this order: who the person is first, then how often they may call.

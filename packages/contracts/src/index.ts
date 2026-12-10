@@ -75,3 +75,69 @@ export type AuthErrorCode =
   | "identity_unavailable"
   /** 429 */
   | "too_many_requests";
+
+// Fires: INPE heat spots (focos de calor) and the IBGE municipalities they belong to.
+
+/** GET /municipalities?s= (accent-insensitive name search) and GET /municipalities/:id. */
+export type Municipality = {
+  /** IBGE 7-digit code, the same as INPE's municipio_id. */
+  id: number;
+  name: string;
+  /** State abbreviation, e.g. "MT". */
+  uf: string;
+};
+
+export type FirePriority = "alta" | "media" | "baixa";
+export type FirePeriod = "24h" | "48h" | "7d";
+export type FireSort = "priority" | "recent" | "distance";
+
+/**
+ * One heat spot. null means "sem dado". Priority rule (points): fire risk >= 0.7 → 2, >= 0.4 → 1; days without rain
+ * >= 10 → 2, >= 4 → 1; FRP >= 50 MW → 2, >= 10 → 1; detected in the last 6 h → 1. Alta >= 5, media 3-4, baixa 0-2.
+ */
+export type Fire = {
+  /** INPE's id. */
+  id: string;
+  lat: number;
+  lon: number;
+  /** ISO 8601, UTC. */
+  detectedAt: string;
+  /** "08/12/2026 21:30" in the municipality's own clock (UTC-3, -4 or -5). */
+  localTime: string;
+  satellite: string;
+  municipalityId: number;
+  municipality: string;
+  state: string;
+  biome: string | null;
+  /** 0 to 1. */
+  fireRisk: number | null;
+  daysWithoutRain: number | null;
+  /** mm. */
+  precipitation: number | null;
+  /** Fire radiative power, MW. */
+  frp: number | null;
+  /**
+   * INPE fills risk and days without rain only the next day: when this fire has none yet, the municipality's latest
+   * known values are used and this is true. Show them as "estimado".
+   */
+  estimated: boolean;
+  /** 0 to 7. */
+  score: number;
+  priority: FirePriority;
+  /** Only when the request sent `near`. */
+  distanceKm: number | null;
+};
+
+/** GET /fires?municipality=&period=&sort=&near=lat,lon&page=&pageSize= */
+export type FiresPage = Page<Fire> & {
+  /** Counts of the whole period, not just this page. */
+  summary: Record<FirePriority, number> & { total: number };
+  /** When the last INPE file was loaded (ISO 8601), or null before the first load. */
+  updatedAt: string | null;
+};
+
+/** GET /fires/map?municipality=&period=: every fire of the period for the map, at most 2,000. */
+export type FirePoint = Pick<Fire, "id" | "lat" | "lon" | "priority">;
+
+/** The `error.code` of a fires error. */
+export type FiresErrorCode = "municipality_not_found";

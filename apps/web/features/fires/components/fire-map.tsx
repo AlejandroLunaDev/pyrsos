@@ -13,15 +13,17 @@ type Props = {
   heat: boolean;
   /** Where a tapped fire goes: `${fireHref}/${id}`. */
   fireHref: string;
+  /** Coordinators: where each member on a dispatch was last seen, already labeled ("Ana · visto há 3 min"). */
+  members?: { id: string; lat: number; lon: number; label: string }[];
 };
 
 const COLORS = { alta: "#d63a2a", media: "#e8a020", baixa: "#4c9a4c" } as const;
 const RANK = { alta: 3, media: 2, baixa: 1 } as const;
 // Room for the header on top and the bottom sheet below, so the fires are not hidden behind them.
-const PADDING = { top: 150, bottom: 320, left: 32, right: 32 };
+const PADDING = { top: 110, bottom: 200, left: 24, right: 24 };
 
 /** The municipality's fires on Mapbox: flame markers by priority, a heatmap weighted by detections, the outline. */
-export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }: Props) {
+export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref, members = [] }: Props) {
   const [heat, setHeat] = useState(initialHeat);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
@@ -40,6 +42,19 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
       fitBoundsOptions: { padding: PADDING },
     });
     map.current = m;
+    for (const member of members) {
+      const el = document.createElement("div");
+      el.className = "flex flex-col items-center gap-0.5";
+      const img = document.createElement("img");
+      img.src = "/brand/truck.png";
+      img.alt = "";
+      img.width = 34;
+      const label = document.createElement("span");
+      label.className = "whitespace-nowrap rounded-[10px] bg-white px-1.5 py-0.5 text-[10px] font-bold shadow-[0_2px_6px_rgba(38,34,28,.18)]";
+      label.textContent = member.label;
+      el.append(img, label);
+      new mapboxgl.Marker({ element: el, anchor: "bottom" }).setLngLat([member.lon, member.lat]).addTo(m);
+    }
 
     m.on("load", async () => {
       if (boundary) {
@@ -77,9 +92,9 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         source: "fires",
         filter: ["has", "point_count"],
         paint: {
-          "circle-radius": ["step", ["get", "point_count"], 18, 10, 22, 50, 27],
+          "circle-radius": ["step", ["get", "point_count"], 13, 10, 16, 50, 20],
           "circle-color": "#ffffff",
-          "circle-stroke-width": 5,
+          "circle-stroke-width": 3.5,
           "circle-stroke-color": ring as mapboxgl.ExpressionSpecification,
         },
       });
@@ -88,7 +103,7 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         type: "symbol",
         source: "fires",
         filter: ["has", "point_count"],
-        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 14, "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"], "text-allow-overlap": true },
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"], "text-allow-overlap": true },
         paint: { "text-color": "#26221c" },
       });
       m.addLayer({
@@ -97,9 +112,9 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         source: "fires",
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-radius": ["match", ["get", "priority"], "alta", 20, "media", 17, 14],
+          "circle-radius": ["match", ["get", "priority"], "alta", 14, "media", 12, 10],
           "circle-color": "#ffffff",
-          "circle-stroke-width": 3,
+          "circle-stroke-width": 2.5,
           "circle-stroke-color": ring as mapboxgl.ExpressionSpecification,
         },
       });
@@ -123,15 +138,15 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         filter: ["!", ["has", "point_count"]],
         layout: {
           "icon-image": ["concat", "flame-", ["get", "priority"]],
-          "icon-size": ["match", ["get", "priority"], "alta", 0.11, "media", 0.095, 0.08],
+          "icon-size": ["match", ["get", "priority"], "alta", 0.075, "media", 0.065, 0.055],
           "icon-allow-overlap": true,
           "text-field": ["get", "badge"],
-          "text-size": 11,
-          "text-offset": [1.6, -1.6],
+          "text-size": 9,
+          "text-offset": [1.4, -1.4],
           "text-allow-overlap": true,
           "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
         },
-        paint: { "text-color": "#ffffff", "text-halo-color": "#26221c", "text-halo-width": 4 },
+        paint: { "text-color": "#ffffff", "text-halo-color": "#26221c", "text-halo-width": 3 },
       });
       m.on("click", "fires-dot", (event) => {
         const id = (event.features?.[0] as { properties?: { id?: unknown } } | undefined)?.properties?.id;
@@ -159,7 +174,7 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
     // Rebuilt only when the place or the fires change (props arrive as new arrays on every server render); the heat
     // toggle is applied below without a rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, bbox?.join(), points.map((p) => p.id).join()]);
+  }, [token, bbox?.join(), points.map((p) => p.id).join(), members.map((x) => `${x.id}${x.lat}${x.lon}${x.label}`).join()]);
 
   useEffect(() => {
     const m = map.current;
@@ -218,9 +233,9 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         onClick={toggleHeat}
         aria-pressed={heat}
         aria-label="Mapa de calor"
-        className={`absolute right-3 top-[148px] z-10 flex size-12 cursor-pointer items-center justify-center rounded-2xl shadow-[0_4px_12px_rgba(38,34,28,.16)] ${heat ? "bg-primary text-white hover:bg-primary-dark" : "bg-surface text-ink hover:bg-sand"}`}
+        className={`absolute right-3 top-[104px] z-10 flex size-9 cursor-pointer items-center justify-center rounded-xl shadow-[0_3px_10px_rgba(38,34,28,.14)] ${heat ? "bg-primary text-white hover:bg-primary-dark" : "bg-surface text-ink hover:bg-sand"}`}
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
           <path d="m12 3 9 5-9 5-9-5z" />
           <path d="m3 13 9 5 9-5" />
         </svg>
@@ -230,9 +245,9 @@ export function FireMap({ bbox, boundary, points, heat: initialHeat, fireHref }:
         onClick={centerOnMe}
         aria-label="Centralizar em mim"
         aria-busy={locating}
-        className="absolute right-3 top-[204px] z-10 flex size-12 cursor-pointer items-center justify-center rounded-2xl bg-surface shadow-[0_4px_12px_rgba(38,34,28,.16)] hover:bg-sand"
+        className="absolute right-3 top-[146px] z-10 flex size-9 cursor-pointer items-center justify-center rounded-xl bg-surface shadow-[0_3px_10px_rgba(38,34,28,.14)] hover:bg-sand"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="#3e7cb1" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="#3e7cb1" aria-hidden="true">
           <path d="M21 3 3 10.5l7.5 3L13.5 21z" />
         </svg>
       </button>

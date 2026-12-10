@@ -23,7 +23,7 @@ export async function ListPage({ municipality, query, basePath }: { municipality
   const lastPage = Math.max(1, Math.ceil(page.total / PAGE_SIZE));
 
   return (
-    <main className="flex flex-1 flex-col pb-24">
+    <main className="flex flex-1 flex-col pb-20">
       <header className="flex flex-col gap-2.5 rounded-b-3xl bg-primary px-4 py-3.5 text-white">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

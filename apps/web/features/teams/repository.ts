@@ -1,7 +1,7 @@
 import "server-only";
-import type { Team } from "@repo/contracts";
+import type { Invite, Team, TeamMember } from "@repo/contracts";
 import { notFound } from "next/navigation";
-import { ApiError, mine } from "@/shared/api";
+import { ApiError, api, mine } from "@/shared/api";
 
 export function myTeams(): Promise<Team[]> {
   return mine<Team[]>("/teams");
@@ -16,3 +16,14 @@ export async function getTeam(id: string): Promise<Team> {
     throw error;
   }
 }
+
+export function teamMembers(teamId: string): Promise<TeamMember[]> {
+  return mine<TeamMember[]>(`/teams/${encodeURIComponent(teamId)}/members`);
+}
+
+/** Coordinators only; pending invitations. */
+export function teamInvites(teamId: string): Promise<Invite[]> {
+  return api<Invite[]>(`/teams/${encodeURIComponent(teamId)}/invites`);
+}
+
+export const isCoordinator = (team: Team) => team.roles.includes("coordenador");

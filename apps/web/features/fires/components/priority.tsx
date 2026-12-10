@@ -10,7 +10,7 @@ const CHIP: Record<FirePriority, string> = {
 };
 
 export function PriorityChip({ priority, children }: { priority: FirePriority; children?: React.ReactNode }) {
-  return <span className={`rounded-xl px-2.5 py-1 text-[13px] font-extrabold ${CHIP[priority]}`}>{children ?? PRIORITY_LABEL[priority]}</span>;
+  return <span className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${CHIP[priority]}`}>{children ?? PRIORITY_LABEL[priority]}</span>;
 }
 
 /** The highest priority present in a period, or null when there are no fires. */

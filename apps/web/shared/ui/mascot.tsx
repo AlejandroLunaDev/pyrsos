@@ -9,11 +9,11 @@ const MOODS = {
 } as const;
 
 /** Faísca with a halo that follows the highest priority in sight; calm and green when there is none. */
-export function Mascot({ priority, size = 76 }: { priority: FirePriority | null; size?: number }) {
+export function Mascot({ priority, size = 56 }: { priority: FirePriority | null; size?: number }) {
   const mood = MOODS[priority ?? "baixa"];
   return (
     <span
-      className="block shrink-0 overflow-hidden rounded-full border-4 border-surface"
+      className="block shrink-0 overflow-hidden rounded-full border-[3px] border-surface"
       style={{
         width: size,
         height: size,

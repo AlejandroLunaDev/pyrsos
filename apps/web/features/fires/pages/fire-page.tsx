@@ -24,7 +24,7 @@ export async function FirePage({ id, backHref, children }: { id: string; backHre
   const pin = `pin-l+d63a2a(${fire.lon},${fire.lat})`;
 
   return (
-    <main className="flex flex-1 flex-col pb-24">
+    <main className="flex flex-1 flex-col pb-20">
       <div className="relative h-[210px] overflow-hidden bg-[#ede6d3]">
         {token && (
           // Static Mapbox image: a picture of the spot, no map script needed.

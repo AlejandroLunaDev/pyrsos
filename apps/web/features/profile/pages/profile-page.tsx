@@ -1,3 +1,4 @@
+import { PushButton } from "@/features/notifications/components/push-button";
 import Link from "next/link";
 import { signOut } from "@/features/auth/actions";
 import { GuestButton, SignInButton } from "@/features/auth/components/auth-buttons";
@@ -110,6 +111,14 @@ export async function ProfilePage() {
             <LeaveTeamButton teamId={t.id} userId={user.id} />
           </div>
         ))}
+      </section>
+
+      <section aria-labelledby="avisos" className={card}>
+        <h2 id="avisos" className="font-display text-lg font-extrabold">
+          Notificações
+        </h2>
+        <p className="text-xs font-semibold text-muted">Receba despachos e avisos mesmo com o app fechado.</p>
+        <PushButton />
       </section>
 
       <section aria-labelledby="sessao" className={card}>

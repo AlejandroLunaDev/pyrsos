@@ -68,7 +68,7 @@ export async function FirePage({ id, backHref, children }: { id: string; backHre
             Por que é {PRIORITY_LABEL[fire.priority].toLowerCase()}?
           </h2>
           <p className="text-[13px] font-semibold text-muted">
-            Somo quatro sinais, cada um com seu peso. Sinal sem dado fica de fora e os pesos dos outros se reequilibram.
+            Somo quatro sinais, cada um com seu peso. Sinal sem dado conta como {num(fire.rule.missing, 1)}, no meio da escala.
           </p>
           {lines.map((line) => (
             <div key={line.key} className="flex flex-col gap-1">
@@ -80,9 +80,10 @@ export async function FirePage({ id, backHref, children }: { id: string; backHre
                 </span>
                 <span className="text-right text-xs font-extrabold text-muted">
                   peso {num(line.weight, 2)}
-                  {line.value !== null && line.effectiveWeight.toFixed(2) !== line.weight.toFixed(2) && <span className="block">→ {num(line.effectiveWeight, 2)}</span>}
                 </span>
-                <span className="w-16 text-right text-[15px] font-extrabold">{line.value === null ? "sem dado" : num(line.value, 2)}</span>
+                <span className="w-16 text-right text-[15px] font-extrabold">
+                  {line.value === null ? <>sem dado<span className="block text-xs text-muted">conta {num(line.counted, 1)}</span></> : num(line.value, 2)}
+                </span>
               </div>
               <div className="h-2 overflow-hidden rounded bg-sand">
                 {line.value !== null && <div className="h-full rounded bg-primary" style={{ width: `${Math.round(line.value * 100)}%` }} />}

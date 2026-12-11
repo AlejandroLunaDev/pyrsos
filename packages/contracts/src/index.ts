@@ -149,6 +149,8 @@ export type PriorityRule = {
   weights: Record<keyof FireFactors, number>;
   /** score >= alta → alta; >= media → media; else baixa. */
   thresholds: { alta: number; media: number };
+  /** What a factor without data counts as (neutral); the factor itself stays null ("sem dado"). */
+  missing: number;
 };
 
 /**

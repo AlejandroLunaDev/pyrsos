@@ -62,7 +62,8 @@ Then each fire gets a score from 0 to 1:
 | Persistence | 0.20 | Half how often it was seen (12 detections or more = 1), half how recent it is (now = 1, 24 h ago = 0) |
 | Intensity | 0.15 | FRP percentile within the same satellite over 7 days (GOES-19's median FRP is ~87 MW and NOAA's 5-7 MW, so raw FRP is not comparable) |
 
-A factor without data leaves the score together with its weight; the remaining weights are renormalized. **Alta ≥ 0.65,
+A fire INPE has not filled yet takes the median risk and days without rain of its municipality's latest day with
+data. A factor still without data counts as a neutral 0.5 and the screen says "sem dado". **Alta ≥ 0.65,
 média ≥ 0.40**, otherwise baixa. The API sends the rule and each fire's factors with every answer, so the screen explains
 the same numbers the ranking used.
 

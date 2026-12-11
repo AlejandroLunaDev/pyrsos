@@ -1,6 +1,6 @@
 import type { Notification } from '@repo/contracts';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { env } from '../../core/config/env.js';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 

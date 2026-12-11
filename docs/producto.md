@@ -40,8 +40,8 @@ close the dispatch (attended / false alarm) → monthly report counts what was a
    "municípios com focos hoje" (top municipalities of the day by high-priority fires).
 4. **Fire list**, sorted by priority, most recent or distance. Each row: local time, biome, days without rain, fire
    risk, FRP, "detectado N×" (persistent fire), distance. Missing data shows "—".
-5. **Priority rule on screen**: the weights, and which fields counted for each fire (missing fields are left out
-   and the weights renormalized). High / medium / low.
+5. **Priority rule on screen**: the weights, and which fields counted for each fire (a missing field counts as a
+   neutral 0.5 and shows "sem dado"). High / medium / low.
 6. **Fire detail**: all fields, distance, travel time labeled "estimado até a estrada mais próxima", "Despachar".
 7. **Dispatch, coordenador view**: pick brigadistas; status enviado → a caminho → no local → concluído | falso
    alarme; send instructions; change the destination (kept as a system message).

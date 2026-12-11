@@ -27,7 +27,7 @@ const FIRE_COLUMNS = (sql: Sql) => sql`
   risk as "fireRisk", days as "daysWithoutRain", precipitation, frp, estimated, risk_date as "riskDataDate",
   json_build_object('fireRisk', risk, 'dryness', dryness, 'persistence', persistence, 'frp', frp_pct) as factors,
   score, priority, distance_km as "distanceKm"`;
-const { weights: W, thresholds: T } = PRIORITY_RULE;
+const { weights: W, thresholds: T, missing: MISSING } = PRIORITY_RULE;
 
 @Injectable()
 export class FiresRepository {
@@ -37,10 +37,10 @@ export class FiresRepository {
    * The fires of a period (one municipality, or all of Brazil), scored. Three cleanups of INPE's data happen here:
    * - Detections of the same spot (to ~100 m, same municipality) are one fire: GOES-19 reports the same pixel every
    *   10 minutes. The latest detection speaks for the group; how often and how recently it was seen is `persistence`.
-   * - INPE fills risk and days without rain only the next day: a fire without them takes its municipality's latest
-   *   complete data of the last 7 days, flagged `estimated` with that data's date. Nothing estimated is stored, so the
-   *   real value replaces it on the next ingestion.
-   * - A factor still without data leaves the score with its weight (the weights of the rest are renormalized).
+   * - INPE fills risk and days without rain only the next day: a fire without them takes the median of its
+   *   municipality's latest day with data (last 7 days), flagged `estimated` with that day's date. Nothing estimated is
+   *   stored, so the real value replaces it on the next ingestion.
+   * - A factor still without data counts as a neutral 0.5 (`MISSING`); the factors keep it null, so it shows "sem dado".
    */
   private ranked(
     hours: number,
@@ -74,12 +74,22 @@ export class FiresRepository {
       sql`(array_agg(${sql(column)} order by f.detected_at desc, f.id) filter (where ${filter}))[1]`;
 
     return sql`(
-      with latest_risk as (
-        select distinct on (f.municipality_id) f.municipality_id, f.fire_risk, f.days_without_rain,
-          to_char(f.detected_at at time zone f.timezone, 'DD/MM/YYYY') as risk_date
+      with risk_days as (
+        select f.municipality_id, f.fire_risk, f.days_without_rain,
+          (f.detected_at at time zone f.timezone)::date as day,
+          max((f.detected_at at time zone f.timezone)::date) over (partition by f.municipality_id) as last_day
         from public.fires f
         where f.fire_risk is not null and f.detected_at > now() - interval '7 days' ${only}
-        order by f.municipality_id, f.detected_at desc
+      ),
+      -- The median of the municipality's latest day with data: one fire's value would stand for all of them.
+      latest_risk as (
+        select d.municipality_id,
+          percentile_cont(0.5) within group (order by d.fire_risk) as fire_risk,
+          round(percentile_cont(0.5) within group (order by d.days_without_rain))::int as days_without_rain,
+          to_char(d.day, 'DD/MM/YYYY') as risk_date
+        from risk_days d
+        where d.day = d.last_day
+        group by d.municipality_id, d.day
       ),
       groups as (
         select ${latest('id')} as id, ${latest('lat')} as lat, ${latest('lon')} as lon,
@@ -113,13 +123,10 @@ export class FiresRepository {
         from groups g left join latest_risk lr on lr.municipality_id = g.municipality_id
       ),
       scored as (
-        select fa.*, round(((
-            ${w(W.fireRisk)} * coalesce(fa.risk, 0) + ${w(W.dryness)} * coalesce(fa.dryness, 0)
-            + ${w(W.persistence)} * fa.persistence + ${w(W.frp)} * coalesce(fa.frp_pct, 0)
-          ) / (
-            ${w(W.fireRisk)} * (fa.risk is not null)::int + ${w(W.dryness)} * (fa.dryness is not null)::int
-            + ${w(W.persistence)} + ${w(W.frp)} * (fa.frp_pct is not null)::int
-          ))::numeric, 3)::float8 as score
+        select fa.*, round((
+            ${w(W.fireRisk)} * coalesce(fa.risk, ${w(MISSING)}) + ${w(W.dryness)} * coalesce(fa.dryness, ${w(MISSING)})
+            + ${w(W.persistence)} * fa.persistence + ${w(W.frp)} * coalesce(fa.frp_pct, ${w(MISSING)})
+          )::numeric, 3)::float8 as score
         from factored fa
       )
       select s.*,

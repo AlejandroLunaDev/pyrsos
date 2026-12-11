@@ -2,19 +2,26 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { explainScore } from "./rule.ts";
 
-const rule = { weights: { fireRisk: 0.4, dryness: 0.25, persistence: 0.2, frp: 0.15 }, thresholds: { alta: 0.65, media: 0.4 } };
+const rule = {
+  weights: { fireRisk: 0.4, dryness: 0.25, persistence: 0.2, frp: 0.15 },
+  thresholds: { alta: 0.65, media: 0.4 },
+  missing: 0.5,
+};
 
 describe("explainScore", () => {
   it("matches the API's score when every factor has data", () => {
     const { score, lines } = explainScore({ fireRisk: 1, dryness: 0.4, persistence: 0.5, frp: 0.8 }, rule);
     assert.equal(Math.round(score * 1000) / 1000, 0.72);
-    assert.deepEqual(lines.map((l) => l.effectiveWeight), [0.4, 0.25, 0.2, 0.15]);
+    assert.deepEqual(lines.map((l) => l.counted), [1, 0.4, 0.5, 0.8]);
   });
 
-  it("leaves a missing factor out and renormalizes the others (API example: 0.842)", () => {
+  it("counts a missing factor as the neutral 0.5 and keeps the weights", () => {
     const { score, lines } = explainScore({ fireRisk: 1, dryness: null, persistence: 0.513, frp: 0.858989 }, rule);
-    assert.equal(Math.round(score * 1000) / 1000, 0.842);
-    assert.equal(lines.find((l) => l.key === "dryness")?.effectiveWeight, 0);
-    assert.equal(Math.round(lines.reduce((s, l) => s + l.effectiveWeight, 0) * 1e9) / 1e9, 1);
+    // 0.4 × 1 + 0.25 × 0.5 + 0.2 × 0.513 + 0.15 × 0.858989
+    assert.equal(Math.round(score * 1000) / 1000, 0.756);
+    const dryness = lines.find((l) => l.key === "dryness");
+    assert.equal(dryness?.value, null);
+    assert.equal(dryness?.counted, 0.5);
+    assert.equal(dryness?.weight, 0.25);
   });
 });

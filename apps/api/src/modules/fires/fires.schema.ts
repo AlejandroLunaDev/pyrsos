@@ -21,6 +21,7 @@ export const PERIOD_HOURS: Record<FirePeriod, number> = {
 export const PRIORITY_RULE: PriorityRule = {
   weights: { fireRisk: 0.4, dryness: 0.25, persistence: 0.2, frp: 0.15 },
   thresholds: { alta: 0.65, media: 0.4 },
+  missing: 0.5,
 };
 
 /** "lat,lon": where the brigade is (live location or its base). Never stored or logged. */
